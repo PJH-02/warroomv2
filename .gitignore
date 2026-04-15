@@ -1,0 +1,23 @@
+.omx/
+.codex/*
+!.codex/agents/
+!.codex/agents/**
+!.codex/skills/
+!.codex/skills/**
+.codex/skills/.system/**
+!.codex/prompts/
+!.codex/prompts/**
+
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+apps/web/node_modules/
+
+# Local runtime/build artifacts
+.warroom/
+apps/web/dist/
+apps/web/.tmp/
+apps/web/*.tsbuildinfo

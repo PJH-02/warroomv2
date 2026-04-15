@@ -1,0 +1,73 @@
+version: 2026-04-09
+registry_id: ai-analyst-war-room-tag-v1
+tags:
+  country_scope:
+    - us
+    - kr
+    - global
+  evidence_category:
+    - macro_series
+    - official_release
+    - news
+    - x_post
+    - market_proxy
+  packet_bucket:
+    - US_PACKET
+    - KR_PACKET
+    - GLOBAL_SPILLOVER_PACKET
+  runtime_phase:
+    - session_build
+    - macro_pre_read
+    - opening_claims
+    - moderator_selection
+    - attack_drafts
+    - rebuttals
+    - risk_review
+    - arbitration
+    - pm_challenger_pass
+    - pm_synthesis
+  asset_scope:
+    - us_equities
+    - us_growth_tech
+    - us_rates
+    - kr_equities
+    - kr_rates_fx
+    - real_assets
+    - em_spillover
+  spillover_channel:
+    - rates
+    - usd
+    - exports
+    - semiconductors
+    - risk_sentiment
+    - liquidity
+    - commodities
+  stance:
+    - bullish
+    - bearish
+    - neutral
+    - steepening
+    - flattening
+    - easing
+    - tightening
+  role_id:
+    - evidence_curator
+    - macro_regime_analyst
+    - us_equity_manager
+    - us_growth_tech_manager
+    - us_rates_manager
+    - korea_equity_manager
+    - korea_rates_fx_manager
+    - real_assets_manager
+    - em_spillover_manager
+    - moderator
+    - risk_manager
+    - arbiter
+    - portfolio_manager
+rules:
+  english_only_artifacts: true
+  korea_outputs_require_us_spillover_tag: true
+  moderator_must_be_deterministic: true
+  arbiter_may_not_invent_new_evidence: true
+  forbidden_symbols:
+    - EWZ

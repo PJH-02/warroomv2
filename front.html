@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>자산제곱 지정학 분석 지도 – 클론</title>
+  <style>
+    /* Reset */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #0b0d17;
+      color: #fafafa;
+      overflow: hidden;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem 1rem;
+      background-color: #0f1728;
+      border-bottom: 1px solid #1f2937;
+    }
+
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .title h1 {
+      font-size: 1rem;
+      font-weight: bold;
+    }
+
+    .live-badge {
+      background: #e11d48;
+      color: #fff;
+      padding: 0 0.4rem;
+      border-radius: 0.25rem;
+      font-size: 0.75rem;
+      font-weight: bold;
+    }
+
+    nav {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    nav a {
+      color: #60a5fa;
+      text-decoration: none;
+      font-size: 0.75rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.25rem;
+      border: 1px solid transparent;
+    }
+
+    nav a:hover {
+      background-color: #1f2937;
+      border-color: #334155;
+    }
+
+    /* Layout container */
+    .layout {
+      display: flex;
+      height: calc(100vh - 50px);
+    }
+
+    /* Left sidebar */
+    .sidebar {
+      width: 260px;
+      background-color: #111827;
+      border-right: 1px solid #1f2937;
+      overflow-y: auto;
+      padding: 1rem;
+    }
+
+    .sidebar h2 {
+      font-size: 0.875rem;
+      margin-bottom: 0.5rem;
+      color: #9ca3af;
+      text-transform: uppercase;
+    }
+
+    .filter-group {
+      margin-bottom: 1rem;
+    }
+
+    .filter-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+    }
+
+    .filter-options button {
+      background-color: #1f2937;
+      border: 1px solid #374151;
+      color: #d1d5db;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.25rem;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .filter-options button.active {
+      background-color: #2563eb;
+      border-color: #2563eb;
+      color: #fff;
+    }
+
+    /* Country list */
+    .country-list {
+      list-style: none;
+      max-height: 300px;
+      overflow-y: auto;
+      margin-top: 1rem;
+    }
+
+    .country-list li {
+      margin-bottom: 0.25rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.25rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .country-list li:hover {
+      background-color: #1f2937;
+    }
+
+    .country-name {
+      font-weight: bold;
+      color: #f3f4f6;
+      font-size: 0.875rem;
+    }
+
+    .country-meta {
+      font-size: 0.7rem;
+      color: #9ca3af;
+    }
+
+    /* Main content (map area) */
+    .main {
+      flex-grow: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .map-placeholder {
+      width: 100%;
+      height: 100%;
+      background-image: url('https://images.pexels.com/photos/268533/pexels-photo-268533.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=750&w=1260');
+      background-size: cover;
+      background-position: center;
+      filter: brightness(0.4);
+    }
+
+    /* Map overlay text */
+    .map-overlay {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #fff;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .map-overlay h2 {
+      font-size: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    /* Relation legend */
+    .legend {
+      position: absolute;
+      bottom: 1rem;
+      left: 1rem;
+      background-color: rgba(15, 23, 40, 0.8);
+      padding: 0.5rem;
+      border-radius: 0.25rem;
+      font-size: 0.75rem;
+      color: #d1d5db;
+    }
+
+    .legend h3 {
+      font-size: 0.75rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .legend ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .legend li {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .legend span {
+      width: 0.75rem;
+      height: 0.125rem;
+      display: inline-block;
+    }
+
+    .alliance { background-color: #3b82f6; }
+    .hostility { background-color: #ef4444; }
+    .tension { background-color: #f59e0b; }
+    .trade { background-color: #10b981; }
+    .competition { background-color: #8b5cf6; }
+
+    /* Zoom controls */
+    .zoom-controls {
+      position: absolute;
+      right: 1rem;
+      bottom: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .zoom-controls button {
+      background-color: #111827;
+      color: #d1d5db;
+      border: 1px solid #374151;
+      padding: 0.5rem;
+      border-radius: 0.25rem;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+
+    .zoom-controls button:hover {
+      background-color: #374151;
+    }
+
+    /* Detail panel (drawer) */
+    .detail-panel {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 320px;
+      height: 100%;
+      background-color: #0f172a;
+      border-left: 1px solid #1f2937;
+      transform: translateX(100%);
+      transition: transform 0.3s ease-in-out;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      z-index: 10;
+    }
+
+    .detail-panel.open {
+      transform: translateX(0);
+    }
+
+    .detail-header {
+      padding: 1rem;
+      border-bottom: 1px solid #1f2937;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .detail-header h3 {
+      font-size: 1rem;
+    }
+
+    .detail-content {
+      padding: 1rem;
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      cursor: pointer;
+      font-size: 1.25rem;
+    }
+  </style>
+</head>
+<body>
+  <!-- 헤더는 필요하지 않아 제거되었습니다. -->
+  <div class="layout" style="height: 100vh;">
+    <aside class="sidebar">
+      <h2>GEO MAP</h2>
+      <p style="font-size:0.75rem; color:#6b7280; margin-bottom:1rem;">지정학 분석 지도 · assetx2</p>
+      <!-- Tabs -->
+      <div class="filter-group">
+        <div class="filter-options">
+          <button class="active">지도</button>
+          <button>이슈</button>
+          <button>국가정보</button>
+        </div>
+      </div>
+      <!-- Layer filter -->
+      <div class="filter-group">
+        <h2>레이어</h2>
+        <div class="filter-options">
+          <button class="active">전체</button>
+          <button>지정학</button>
+          <button>자원</button>
+          <button>산업</button>
+          <button>리스크</button>
+        </div>
+      </div>
+      <!-- Bloc filter -->
+      <div class="filter-group">
+        <h2>패권 진영</h2>
+        <div class="filter-options">
+          <button class="active">전체</button>
+          <button>친미</button>
+          <button>⚖️ 스윙</button>
+          <button>CRINK</button>
+        </div>
+      </div>
+      <!-- Country list -->
+      <h2>국가 목록</h2>
+      <ul class="country-list">
+        <!-- Example countries (limited for brevity) -->
+        <li onclick="openDetail('미국', '북미', '패권 핵심')">
+          <span class="country-name">미국</span>
+          <span class="country-meta">북미 &middot; 패권 핵심</span>
+        </li>
+        <li onclick="openDetail('중국', '동아시아', '패권 도전')">
+          <span class="country-name">중국</span>
+          <span class="country-meta">동아시아 &middot; 패권 도전</span>
+        </li>
+        <li onclick="openDetail('한국', '동아시아', '칩4·한미동맹')">
+          <span class="country-name">한국</span>
+          <span class="country-meta">동아시아 &middot; 칩4·한미동맹</span>
+        </li>
+        <!-- Add more countries here -->
+      </ul>
+    </aside>
+    <main class="main">
+      <div class="map-placeholder"></div>
+      <div class="map-overlay">
+        <h2>지도에서 국가를 선택하세요</h2>
+        <p>마커를 클릭하거나 좌측 목록을 선택하면 상세 정보를 볼 수 있습니다.</p>
+      </div>
+      <!-- Legend -->
+      <div class="legend">
+        <h3>관계 유형</h3>
+        <ul>
+          <li><span class="alliance"></span>동맹·협력</li>
+          <li><span class="hostility"></span>적대·전쟁</li>
+          <li><span class="tension"></span>긴장·갈등</li>
+          <li><span class="trade"></span>경제·무역</li>
+          <li><span class="competition"></span>경쟁</li>
+        </ul>
+      </div>
+      <!-- Zoom controls -->
+      <div class="zoom-controls">
+        <button onclick="alert('Zoom In')">+</button>
+        <button onclick="alert('Zoom Out')">−</button>
+        <button onclick="alert('Reset')">⟳</button>
+      </div>
+      <!-- Detail Panel -->
+      <div id="detailPanel" class="detail-panel">
+        <div class="detail-header">
+          <h3 id="detailTitle">국가명</h3>
+          <button class="close-btn" onclick="closeDetail()">×</button>
+        </div>
+        <div class="detail-content" id="detailContent">
+          <p>여기에 상세 내용이 표시됩니다. 선택한 국가에 대한 지정학·경제·시장 분석을 추가할 수 있습니다.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script>
+    /**
+     * Opens the detail drawer with country information.
+     * Replace the contents with your dynamic analysis.
+     */
+    function openDetail(name, region, tag) {
+      const panel = document.getElementById('detailPanel');
+      const title = document.getElementById('detailTitle');
+      const content = document.getElementById('detailContent');
+      title.textContent = name;
+      content.innerHTML = `
+        <p><strong>지역:</strong> ${region}</p>
+        <p><strong>특성:</strong> ${tag}</p>
+        <hr style="margin:0.5rem 0; border-color:#1f2937;">
+        <p>여기에는 선택한 국가의 지정학적 요약, 거시경제 지표, 무역 관계, 시장 영향 등에 대한 분석 내용을 표시할 수 있습니다.</p>
+        <p>사용자 정의 분석을 추가하려면 JavaScript에서 데이터를 불러와 동적으로 채워주세요.</p>
+      `;
+      panel.classList.add('open');
+    }
+    /**
+     * Closes the detail drawer.
+     */
+    function closeDetail() {
+      document.getElementById('detailPanel').classList.remove('open');
+    }
+  </script>
+</body>
+</html>

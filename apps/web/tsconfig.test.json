@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": false,
+    "outDir": ".tmp/web-tests",
+    "declaration": false,
+    "sourceMap": false,
+    "types": []
+  },
+  "include": [
+    "src/api/**/*.ts",
+    "src/contracts/**/*.ts",
+    "src/fixtures/**/*.ts",
+    "src/manualSession.ts",
+    "src/viewModels/globeViewModel.ts"
+  ]
+}

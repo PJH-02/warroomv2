@@ -1,0 +1,86 @@
+[
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:em_spillover_manager:claim-1",
+    "final_action": "keep",
+    "surviving": true,
+    "verdict": "accepted"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:em_spillover_manager:claim-2",
+    "final_action": "keep",
+    "surviving": true,
+    "verdict": "accepted"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-1",
+    "final_action": "narrow_scope",
+    "surviving": true,
+    "verdict": "weakened"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-2",
+    "final_action": "narrow_scope",
+    "surviving": true,
+    "verdict": "weakened"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-1",
+    "final_action": "narrow_scope",
+    "surviving": true,
+    "verdict": "weakened"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-2",
+    "final_action": "narrow_scope",
+    "surviving": true,
+    "verdict": "weakened"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:real_assets_manager:claim-1",
+    "final_action": "keep",
+    "surviving": true,
+    "verdict": "accepted"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:real_assets_manager:claim-2",
+    "final_action": "keep",
+    "surviving": true,
+    "verdict": "accepted"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:us_equity_manager:claim-1",
+    "final_action": "keep",
+    "surviving": true,
+    "verdict": "accepted"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:us_equity_manager:claim-2",
+    "final_action": "keep",
+    "surviving": true,
+    "verdict": "accepted"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:us_growth_tech_manager:claim-1",
+    "final_action": "keep",
+    "surviving": true,
+    "verdict": "accepted"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:us_growth_tech_manager:claim-2",
+    "final_action": "keep",
+    "surviving": true,
+    "verdict": "accepted"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:us_rates_manager:claim-1",
+    "final_action": "keep",
+    "surviving": true,
+    "verdict": "accepted"
+  },
+  {
+    "claim_id": "session-b44d1770a6c0495c90a1f7a262fd4534:us_rates_manager:claim-2",
+    "final_action": "keep",
+    "surviving": true,
+    "verdict": "accepted"
+  }
+]

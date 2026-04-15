@@ -1,0 +1,22 @@
+[
+  {
+    "aspect": "us_view",
+    "changed": true,
+    "summary": "us_view changed from baseline session session-caf3106037984954975c2c1397711a96."
+  },
+  {
+    "aspect": "kr_view",
+    "changed": true,
+    "summary": "kr_view changed from baseline session session-caf3106037984954975c2c1397711a96."
+  },
+  {
+    "aspect": "spillover_interpretation",
+    "changed": false,
+    "summary": "spillover_interpretation unchanged from baseline session session-caf3106037984954975c2c1397711a96."
+  },
+  {
+    "aspect": "dissent",
+    "changed": true,
+    "summary": "dissent changed from baseline session session-caf3106037984954975c2c1397711a96."
+  }
+]

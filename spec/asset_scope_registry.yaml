@@ -1,0 +1,133 @@
+version: 2026-04-09
+registry_id: ai-analyst-war-room-asset-scope-v1
+packet_buckets:
+  US_PACKET:
+    description: U.S. official macro, release, and market context for U.S.-facing roles.
+    country_scopes: [us]
+    minimum_requirements:
+      official_or_release_items: 8
+      market_proxy_items: 4
+  KR_PACKET:
+    description: Korea official macro, release, and market context for Korea-facing roles.
+    country_scopes: [kr]
+    minimum_requirements:
+      official_or_release_items: 8
+      market_proxy_items: 3
+      required_cross_market_items:
+        - kr.usdkrw_spot
+  GLOBAL_SPILLOVER_PACKET:
+    description: Cross-market spillover evidence linking U.S. macro conditions into Korea and EM conclusions.
+    country_scopes: [us, kr, global]
+    minimum_requirements:
+      total_items: 5
+      spillover_channels: 2
+      required_series_keys:
+        - us.ust_2y_yield
+        - us.broad_dollar_index
+asset_scopes:
+  - asset_scope: us_equities
+    label: U.S. Equities
+    country_scope: us
+    primary_roles: [us_equity_manager]
+    packet_targets: [US_PACKET, GLOBAL_SPILLOVER_PACKET]
+    supporting_series_keys:
+      - us.sp500_index
+      - us.vix
+      - us.real_gdp
+      - us.real_consumption
+      - us.nonfarm_payrolls
+    market_proxy_symbols: [SPY]
+  - asset_scope: us_growth_tech
+    label: U.S. Growth Tech
+    country_scope: us
+    primary_roles: [us_growth_tech_manager]
+    packet_targets: [US_PACKET, GLOBAL_SPILLOVER_PACKET]
+    supporting_series_keys:
+      - us.sp500_index
+      - us.real_10y_yield
+      - us.ust_10y_yield
+      - us.broad_dollar_index
+      - us.vix
+    market_proxy_symbols: [QQQ]
+  - asset_scope: us_rates
+    label: U.S. Rates
+    country_scope: us
+    primary_roles: [us_rates_manager]
+    packet_targets: [US_PACKET, GLOBAL_SPILLOVER_PACKET]
+    supporting_series_keys:
+      - us.policy_rate_effective
+      - us.ust_2y_yield
+      - us.ust_10y_yield
+      - us.ust_10y_2y_spread
+      - us.real_10y_yield
+    market_proxy_symbols: [TLT]
+  - asset_scope: kr_equities
+    label: Korea Equities
+    country_scope: kr
+    primary_roles: [korea_equity_manager]
+    packet_targets: [KR_PACKET, US_PACKET, GLOBAL_SPILLOVER_PACKET]
+    supporting_series_keys:
+      - kr.kospi_index
+      - kr.kosdaq_index
+      - kr.exports_semiconductors
+      - kr.industrial_production
+      - kr.usdkrw_spot
+      - us.ust_2y_yield
+    market_proxy_symbols: [EWY]
+  - asset_scope: kr_rates_fx
+    label: Korea Rates and FX
+    country_scope: kr
+    primary_roles: [korea_rates_fx_manager]
+    packet_targets: [KR_PACKET, US_PACKET, GLOBAL_SPILLOVER_PACKET]
+    supporting_series_keys:
+      - kr.policy_rate
+      - kr.govt_3y_yield
+      - kr.govt_10y_yield
+      - kr.usdkrw_spot
+      - us.policy_rate_effective
+      - us.broad_dollar_index
+    market_proxy_symbols: [EWY]
+  - asset_scope: real_assets
+    label: Real Assets
+    country_scope: global
+    primary_roles: [real_assets_manager]
+    packet_targets: [US_PACKET, KR_PACKET, GLOBAL_SPILLOVER_PACKET]
+    supporting_series_keys:
+      - us.real_10y_yield
+      - us.broad_dollar_index
+      - kr.usdkrw_spot
+      - us.vix
+    market_proxy_symbols: [GLD, USO]
+  - asset_scope: em_spillover
+    label: EM and Spillover
+    country_scope: global
+    primary_roles: [em_spillover_manager]
+    packet_targets: [US_PACKET, KR_PACKET, GLOBAL_SPILLOVER_PACKET]
+    spillover_channels: [rates, usd, exports, semiconductors, risk_sentiment]
+    supporting_series_keys:
+      - us.policy_rate_effective
+      - us.ust_2y_yield
+      - us.broad_dollar_index
+      - kr.exports_total
+      - kr.exports_semiconductors
+      - kr.usdkrw_spot
+      - kr.trade_balance
+cross_role_consumers:
+  evidence_curator:
+    packet_targets: []
+    consumes_artifacts: [raw_evidence, normalized_evidence]
+  macro_regime_analyst:
+    packet_targets: [US_PACKET, KR_PACKET, GLOBAL_SPILLOVER_PACKET]
+    consumes_artifacts: [snapshot]
+  moderator:
+    packet_targets: []
+    consumes_artifacts: [claims, regime_brief, challenge_priority_inputs]
+  risk_manager:
+    packet_targets: []
+    consumes_artifacts: [claims, attacks, rebuttals, evidence_refs]
+  arbiter:
+    packet_targets: []
+    consumes_artifacts: [claims, attacks, rebuttals, risk_review, evidence_refs]
+  portfolio_manager:
+    packet_targets: []
+    consumes_artifacts: [surviving_claims, unresolved_disputes, risk_review, regime_brief, delta]

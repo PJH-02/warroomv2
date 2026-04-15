@@ -1,0 +1,14 @@
+{
+  "dissent": [
+    "PM challenger pass reviewed verdicts before final synthesis.",
+    "Non-accepted claims preserved as dissent: session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-2, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-2",
+    "Attacked claims: session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-2, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-2",
+    "Rebutted claims: session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-2, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-2",
+    "Attacked claims: session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-2, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-2",
+    "Rebutted claims: session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-2, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-2"
+  ],
+  "kr_view": "Korea base case uses surviving claims: session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_equity_manager:claim-2, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:korea_rates_fx_manager:claim-2",
+  "session_id": "session-b44d1770a6c0495c90a1f7a262fd4534",
+  "spillover_interpretation": "U.S. rates, USD, trade, semiconductor, and risk-sentiment channels frame Korea spillover risk.",
+  "us_view": "U.S. base case uses surviving claims: session-b44d1770a6c0495c90a1f7a262fd4534:us_equity_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:us_equity_manager:claim-2, session-b44d1770a6c0495c90a1f7a262fd4534:us_growth_tech_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:us_growth_tech_manager:claim-2, session-b44d1770a6c0495c90a1f7a262fd4534:us_rates_manager:claim-1, session-b44d1770a6c0495c90a1f7a262fd4534:us_rates_manager:claim-2"
+}

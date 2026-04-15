@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import json
+from urllib.request import Request
+
+import pytest
+
+from warroom.llm.client import GenerativeLanguageClient, LLMClientError
+from warroom.llm.model_router import ModelRouter, ModelRouterConfig, ModelTier
+from warroom.models.enums import RuntimePhase
+
+
+def test_model_router_is_config_driven_by_tier_and_phase() -> None:
+    router = ModelRouter(
+        ModelRouterConfig(low_cost_model="cheap-model", synthesis_model="smart-model")
+    )
+
+    assert router.model_for_tier(ModelTier.LOW_COST) == "cheap-model"
+    assert router.model_for_phase(RuntimePhase.OPENING_CLAIMS) == "cheap-model"
+    assert router.model_for_phase(RuntimePhase.ARBITRATION) == "smart-model"
+    assert router.model_for_phase(RuntimePhase.PM_SYNTHESIS) == "smart-model"
+
+
+def test_model_router_config_reads_environment_mapping() -> None:
+    config = ModelRouterConfig.from_env(
+        {
+            "WARROOM_LOW_COST_MODEL": "flash-lite-custom",
+            "WARROOM_SYNTHESIS_MODEL": "flash-custom",
+            "WARROOM_LLM_API_KEY": "secret",
+            "WARROOM_LLM_BASE_URL": "https://llm.example/v1",
+            "WARROOM_LLM_TIMEOUT_SECONDS": "7.5",
+        }
+    )
+
+    assert config.low_cost_model == "flash-lite-custom"
+    assert config.synthesis_model == "flash-custom"
+    assert config.api_key == "secret"
+    assert config.base_url == "https://llm.example/v1"
+    assert config.timeout_seconds == 7.5
+
+
+def test_client_builds_request_and_extracts_text() -> None:
+    seen: dict[str, object] = {}
+
+    def transport(request: Request, timeout: float) -> bytes:
+        seen["url"] = request.full_url
+        seen["timeout"] = timeout
+        payload_bytes = request.data
+        assert isinstance(payload_bytes, bytes)
+        seen["payload"] = json.loads(payload_bytes)
+        return json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}
+        ).encode()
+
+    router = ModelRouter(
+        ModelRouterConfig(
+            low_cost_model="cheap-model",
+            synthesis_model="smart-model",
+            api_key="key-1",
+            base_url="https://llm.example/v1/",
+            timeout_seconds=3.0,
+        )
+    )
+    client = GenerativeLanguageClient(router, transport=transport)
+
+    response = client.generate_text(
+        "Return JSON",
+        tier=ModelTier.SYNTHESIS,
+        system_instruction="System rules",
+    )
+
+    assert response.model == "smart-model"
+    assert response.text == '{"ok": true}'
+    assert seen["url"] == "https://llm.example/v1/models/smart-model:generateContent?key=key-1"
+    assert seen["timeout"] == 3.0
+    payload = seen["payload"]
+    assert isinstance(payload, dict)
+    assert payload["generationConfig"] == {"responseMimeType": "application/json"}
+    assert payload["systemInstruction"] == {"parts": [{"text": "System rules"}]}
+
+
+def test_client_requires_api_key() -> None:
+    client = GenerativeLanguageClient(
+        ModelRouter(ModelRouterConfig(low_cost_model="cheap", synthesis_model="smart"))
+    )
+
+    with pytest.raises(LLMClientError, match="API_KEY"):
+        client.generate_text("prompt")
