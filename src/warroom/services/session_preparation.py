@@ -150,14 +150,14 @@ class SnapshotPreparationService:
 
         # --- EU ECB macro series (free, no key) ---
         try:
-            from warroom.collectors.eu.ecb import collect_ecb
+            collect_ecb = importlib.import_module("warroom.collectors.eu.ecb").collect_ecb
             evidence_items.extend(collect_ecb(fetch_json=self.fetch_json))
         except Exception as exc:  # noqa: BLE001
             errors.append(f"ecb: {exc}")
 
         # --- JP/CN World Bank indicators (free, no key) ---
         try:
-            from warroom.collectors.global.worldbank import collect_worldbank
+            collect_worldbank = importlib.import_module("warroom.collectors.global.worldbank").collect_worldbank
             evidence_items.extend(collect_worldbank(fetch_json=self.fetch_json))
         except Exception as exc:  # noqa: BLE001
             errors.append(f"worldbank: {exc}")
@@ -194,7 +194,7 @@ class SnapshotPreparationService:
 
         # --- RSS news headlines (free, no key) ---
         try:
-            from warroom.collectors.global.rss_news import collect_rss_news
+            collect_rss_news = importlib.import_module("warroom.collectors.global.rss_news").collect_rss_news
             evidence_items.extend(collect_rss_news(fetch_text=_default_fetch_text))
         except Exception as exc:  # noqa: BLE001
             errors.append(f"rss: {exc}")

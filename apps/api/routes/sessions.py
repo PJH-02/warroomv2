@@ -12,6 +12,7 @@ from warroom.models.enums import DataMode, DebateMode, SessionStatus
 from warroom.models.session import Session, Snapshot
 from warroom.services.session_preparation import SnapshotPreparationService
 from warroom.services.session_runner import SessionRunner
+from warroom.storage.snapshot_store import persist_snapshot
 
 from .dependencies import (
     get_event_log,
@@ -253,6 +254,7 @@ def prepare_session(
                 ),
             },
         )
+        persist_snapshot(snapshot, preparation_metadata=preparation_metadata)
     except ValueError as exc:
         raise _api_error("session_prepare_failed", str(exc), 400, session_id=session_id) from exc
     except Exception as exc:  # noqa: BLE001 - provider/network/runtime failure surfaced to caller
