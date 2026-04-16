@@ -175,6 +175,107 @@ export interface Snapshot {
   metadata: Record<string, unknown>
 }
 
+export type SnapshotCoverageStatus = 'verified' | 'provisional' | 'unsupported' | 'missing'
+export type SnapshotRelationshipCategory =
+  | 'alliance_cooperation'
+  | 'hostility_war'
+  | 'tension_conflict'
+  | 'economy_trade'
+  | 'competition'
+
+export interface SnapshotMacroItem {
+  evidence_id: string
+  semantic_key: string | null
+  title: string
+  value: string
+  summary: string
+  source: string
+  source_family: string
+  source_url: string
+  observed_at: IsoDateTimeString
+  category: EvidenceCategory
+  coverage_status: SnapshotCoverageStatus
+}
+
+export interface SnapshotCountrySection {
+  country_scope: CountryScope
+  country_name: string
+  coverage_status: SnapshotCoverageStatus
+  coverage_label: string
+  coverage_notes: string[]
+  macro_item_count: number
+  headline_count: number
+  last_observed_at: IsoDateTimeString | null
+  items: SnapshotMacroItem[]
+}
+
+export interface SnapshotHeadline {
+  evidence_id: string
+  title: string
+  summary: string
+  source: string
+  source_url: string
+  country_scope: CountryScope
+  country_name: string
+  observed_at: IsoDateTimeString
+  age: string
+  coverage_status: SnapshotCoverageStatus
+}
+
+export interface SnapshotRelationship {
+  relationship_id: string
+  category: SnapshotRelationshipCategory
+  label: string
+  countries: CountryScope[]
+  country_names: string[]
+  channels: string[]
+  summary: string
+  evidence_refs: string[]
+  source_urls: string[]
+  coverage_status: SnapshotCoverageStatus
+}
+
+export interface SnapshotFreshnessItem {
+  key: string
+  title: string
+  age: string
+  status: 'fresh' | 'recent' | 'stale'
+}
+
+export interface SnapshotFreshnessReport {
+  overall_status: 'fresh' | 'recent' | 'stale' | 'unknown'
+  latest_observed_at: IsoDateTimeString | null
+  items: SnapshotFreshnessItem[]
+}
+
+export interface SnapshotCoverageCountry {
+  country_scope: CountryScope
+  country_name: string
+  status: SnapshotCoverageStatus
+  notes: string[]
+}
+
+export interface SnapshotCoverageReport {
+  overall_status: 'verified' | 'provisional' | 'missing'
+  countries: SnapshotCoverageCountry[]
+  packet_status: Record<string, boolean>
+  missing_countries: CountryScope[]
+}
+
+export interface SnapshotSummary {
+  generated_at: IsoDateTimeString
+  snapshot_id: string
+  built_at: IsoDateTimeString
+  total_evidence: number
+  countries: SnapshotCountrySection[]
+  country_sections: SnapshotCountrySection[]
+  headlines: SnapshotHeadline[]
+  relationships: SnapshotRelationship[]
+  freshness: SnapshotFreshnessReport
+  coverage: SnapshotCoverageReport
+  export_text: string
+}
+
 export interface RunSessionRequest {
   snapshot?: Snapshot | null
   attack_budget?: number
