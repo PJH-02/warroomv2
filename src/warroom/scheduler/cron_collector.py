@@ -14,14 +14,15 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from warroom.services.session_preparation import SnapshotPreparationService
 from warroom.models.enums import DataMode
+from warroom.services.session_preparation import SnapshotPreparationService
+from warroom.storage.snapshot_store import DEFAULT_SNAPSHOT_DIR, persist_snapshot
 
 logger = logging.getLogger("warroom.scheduler")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
 INTERVAL_SECONDS = 12 * 60 * 60  # 12 hours
-SNAPSHOT_DIR = Path(".warroom/snapshots")
+SNAPSHOT_DIR = DEFAULT_SNAPSHOT_DIR
 LOG_DIR = Path(".warroom/logs")
 
 
@@ -37,20 +38,17 @@ def collect_and_persist() -> None:
     service = SnapshotPreparationService()
     try:
         snapshot, metadata = service.prepare_snapshot(session_id, data_mode=DataMode.LIVE)
-        snapshot_data = snapshot.model_dump(mode="json")
-        snapshot_data["_preparation_metadata"] = metadata
-        snapshot_data["_collected_at"] = timestamp.isoformat()
-
-        snapshot_path = SNAPSHOT_DIR / f"{session_id}.json"
-        snapshot_path.write_text(json.dumps(snapshot_data, indent=2, default=str))
-
-        latest_path = SNAPSHOT_DIR / "latest.json"
-        latest_path.write_text(json.dumps(snapshot_data, indent=2, default=str))
+        persisted = persist_snapshot(
+            snapshot,
+            snapshot_dir=SNAPSHOT_DIR,
+            preparation_metadata=metadata,
+            collected_at=timestamp,
+        )
 
         logger.info(
             "Collection complete: %d evidence items. Saved to %s",
             len(snapshot.evidence_items),
-            snapshot_path,
+            persisted.history_path,
         )
 
         log_entry = {

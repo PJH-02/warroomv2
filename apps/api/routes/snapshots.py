@@ -2,27 +2,28 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 
-from warroom.summarizer.deterministic import format_export_text
 from warroom.models.session import Snapshot
-
-from .dependencies import get_session_runner
+from warroom.storage.snapshot_store import (
+    DEFAULT_SNAPSHOT_DIR,
+    read_snapshot_payload,
+    snapshot_path_for_id,
+)
+from warroom.summarizer.deterministic import format_export_text, summarize_snapshot
 
 router = APIRouter(prefix="/api/snapshots", tags=["snapshots"])
 
-SNAPSHOT_DIR = Path(".warroom/snapshots")
+SNAPSHOT_DIR = DEFAULT_SNAPSHOT_DIR
 
 
 def _load_snapshot_json(path: Path) -> dict:
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Snapshot not found")
-    return json.loads(path.read_text())
+    return read_snapshot_payload(path)
 
 
 @router.get("/latest")
@@ -39,7 +40,6 @@ def get_latest_summary() -> dict:
         snapshot = Snapshot.model_validate(data)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to parse snapshot: {exc}") from exc
-    from warroom.summarizer.deterministic import summarize_snapshot
     return summarize_snapshot(snapshot)
 
 
@@ -56,16 +56,19 @@ def get_latest_export() -> str:
 
 @router.get("/list")
 def list_snapshots() -> list[str]:
-    """List available snapshot files."""
+    """List available snapshot ids."""
     if not SNAPSHOT_DIR.is_dir():
         return []
-    return sorted(
-        [f.stem for f in SNAPSHOT_DIR.glob("*.json") if f.name != "latest.json"],
-        reverse=True,
-    )
+    snapshot_ids: list[str] = []
+    for path in sorted(SNAPSHOT_DIR.glob("*.json"), reverse=True):
+        if path.name == "latest.json":
+            continue
+        payload = read_snapshot_payload(path)
+        snapshot_ids.append(str(payload.get("snapshot_id", path.stem)))
+    return snapshot_ids
 
 
 @router.get("/{snapshot_id}")
 def get_snapshot(snapshot_id: str) -> dict:
     """Serve a specific historical snapshot."""
-    return _load_snapshot_json(SNAPSHOT_DIR / f"{snapshot_id}.json")
+    return _load_snapshot_json(snapshot_path_for_id(snapshot_id, snapshot_dir=SNAPSHOT_DIR))
