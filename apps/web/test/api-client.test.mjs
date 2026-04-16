@@ -12,6 +12,8 @@ import {
   fixtureRunSessionResponse,
   fixtureSession,
   fixtureSnapshot,
+  fixtureSnapshotExportText,
+  fixtureSnapshotSummary,
 } from '../.tmp/web-tests/fixtures/sessionFixtures.js'
 
 function jsonResponse(payload, init = {}) {
@@ -133,4 +135,38 @@ test('SSE helpers parse replay streams and ignore keep-alive comments', () => {
   assert.equal(messages.length, 1)
   assert.equal(messages[0].id, 'session-a:1')
   assert.equal(events[0].event_type, 'session_started')
+})
+
+test('client fetches snapshot-first dashboard endpoints', async () => {
+  const calls = []
+  const client = createWarRoomApiClient({
+    baseUrl: 'http://war-room.local',
+    fetchFn: async (url) => {
+      calls.push(String(url))
+      if (String(url).endsWith('/latest')) {
+        return jsonResponse(fixtureSnapshot)
+      }
+      if (String(url).endsWith('/latest/summary')) {
+        return jsonResponse(fixtureSnapshotSummary)
+      }
+      if (String(url).endsWith('/latest/export')) {
+        return new Response(fixtureSnapshotExportText, { status: 200 })
+      }
+      throw new Error(`Unexpected URL: ${url}`)
+    },
+  })
+
+  const snapshot = await client.fetchLatestSnapshot()
+  const summary = await client.fetchLatestSnapshotSummary()
+  const exportText = await client.fetchLatestSnapshotExport()
+
+  assert.equal(snapshot.snapshot_id, fixtureSnapshot.snapshot_id)
+  assert.equal(summary.countries[1].coverage_status, 'provisional')
+  assert.equal(summary.relationships[0].category, 'economy_trade')
+  assert.equal(exportText, fixtureSnapshotExportText)
+  assert.deepEqual(calls, [
+    'http://war-room.local/api/snapshots/latest',
+    'http://war-room.local/api/snapshots/latest/summary',
+    'http://war-room.local/api/snapshots/latest/export',
+  ])
 })

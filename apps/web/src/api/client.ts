@@ -25,6 +25,8 @@ import type {
   RunSessionResponse,
   Session,
   SessionStatus,
+  Snapshot,
+  SnapshotSummary,
   Verdict,
 } from '../contracts/index.js'
 
@@ -93,6 +95,30 @@ export function createWarRoomApiClient(options: WarRoomApiClientOptions = {}) {
         fetcher,
         validate: ensureSession,
       })
+    },
+
+    fetchLatestSnapshot(): Promise<Snapshot> {
+      return requestJson('/api/snapshots/latest', {
+        baseUrl,
+        fetcher,
+        validate: ensureSnapshot,
+      })
+    },
+
+    fetchLatestSnapshotSummary(): Promise<SnapshotSummary> {
+      return requestJson('/api/snapshots/latest/summary', {
+        baseUrl,
+        fetcher,
+        validate: ensureSnapshotSummary,
+      })
+    },
+
+    async fetchLatestSnapshotExport(): Promise<string> {
+      const response = await fetcher(`${baseUrl}/api/snapshots/latest/export`)
+      if (!response.ok) {
+        throw await buildApiError(response)
+      }
+      return response.text()
     },
 
     prepareSession(sessionId: string, request: PrepareSessionRequest): Promise<PrepareSessionResponse> {
@@ -348,8 +374,36 @@ function ensureRunSessionResponse(value: unknown): RunSessionResponse {
 function ensurePrepareSessionResponse(value: unknown): PrepareSessionResponse {
   const record = ensureRecord(value, 'prepare session response')
   ensureSession(record.session)
-  ensureRecord(record.snapshot, 'prepareSession.snapshot')
+  ensureSnapshot(record.snapshot)
   return record as unknown as PrepareSessionResponse
+}
+
+function ensureSnapshot(value: unknown): Snapshot {
+  const record = ensureRecord(value, 'snapshot')
+  ensureString(record.snapshot_id, 'snapshot.snapshot_id')
+  ensureString(record.session_id, 'snapshot.session_id')
+  ensureString(record.built_at, 'snapshot.built_at')
+  ensureArray(record.evidence_items, 'snapshot.evidence_items')
+  ensureArray(record.packets, 'snapshot.packets')
+  ensureMetadata(record.packet_sufficiency, 'snapshot.packet_sufficiency')
+  ensureArray(record.translation_failure_ids, 'snapshot.translation_failure_ids')
+  ensureMetadata(record.metadata, 'snapshot.metadata')
+  return record as unknown as Snapshot
+}
+
+function ensureSnapshotSummary(value: unknown): SnapshotSummary {
+  const record = ensureRecord(value, 'snapshot summary')
+  ensureString(record.generated_at, 'snapshotSummary.generated_at')
+  ensureString(record.snapshot_id, 'snapshotSummary.snapshot_id')
+  ensureString(record.built_at, 'snapshotSummary.built_at')
+  ensureNumber(record.total_evidence, 'snapshotSummary.total_evidence')
+  ensureArray(record.countries, 'snapshotSummary.countries')
+  ensureArray(record.headlines, 'snapshotSummary.headlines')
+  ensureArray(record.relationships, 'snapshotSummary.relationships')
+  ensureRecord(record.freshness, 'snapshotSummary.freshness')
+  ensureRecord(record.coverage, 'snapshotSummary.coverage')
+  ensureString(record.export_text, 'snapshotSummary.export_text')
+  return record as unknown as SnapshotSummary
 }
 
 function ensureArtifactsBundle(value: unknown): ArtifactsBundle {

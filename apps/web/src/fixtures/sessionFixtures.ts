@@ -15,6 +15,7 @@ import type {
   RunSessionResponse,
   Session,
   Snapshot,
+  SnapshotSummary,
 } from '../contracts/index.js'
 
 export const fixtureTimestamp = '2026-04-10T00:00:00Z'
@@ -82,6 +83,162 @@ export const fixtureSnapshot: Snapshot = {
   translation_failure_ids: [],
   metadata: { fixture: true },
 }
+
+export const fixtureSnapshotSummary: SnapshotSummary = {
+  generated_at: fixtureTimestamp,
+  snapshot_id: fixtureSnapshot.snapshot_id,
+  built_at: fixtureSnapshot.built_at,
+  total_evidence: fixtureEvidence.length,
+  countries: [
+    {
+      country_scope: 'us',
+      country_name: 'United States',
+      coverage_status: 'verified',
+      coverage_label: 'Verified',
+      coverage_notes: [],
+      macro_item_count: 2,
+      headline_count: 0,
+      last_observed_at: fixtureTimestamp,
+      items: [
+        {
+          evidence_id: 'us-rates',
+          semantic_key: 'us-rates',
+          title: 'U.S. rates evidence',
+          value: '1.0',
+          summary: 'U.S. rates evidence summary',
+          source: 'backend-demo-fixture',
+          source_family: 'fixture',
+          source_url: 'https://example.com/us-rates',
+          observed_at: fixtureTimestamp,
+          category: 'macro_series',
+          coverage_status: 'verified',
+        },
+      ],
+    },
+    {
+      country_scope: 'kr',
+      country_name: 'South Korea',
+      coverage_status: 'provisional',
+      coverage_label: 'Provisional',
+      coverage_notes: ['placeholder provider id: KOSIS_EXPORTS_TOTAL_TO_VERIFY'],
+      macro_item_count: 1,
+      headline_count: 0,
+      last_observed_at: fixtureTimestamp,
+      items: [
+        {
+          evidence_id: 'kr-exports',
+          semantic_key: 'kr-exports',
+          title: 'Korea exports evidence',
+          value: '1.0',
+          summary: 'Korea exports evidence summary',
+          source: 'KOSIS',
+          source_family: 'kosis',
+          source_url: 'https://example.com/kr-exports',
+          observed_at: fixtureTimestamp,
+          category: 'macro_series',
+          coverage_status: 'provisional',
+        },
+      ],
+    },
+    {
+      country_scope: 'eu',
+      country_name: 'Eurozone',
+      coverage_status: 'missing',
+      coverage_label: 'Missing',
+      coverage_notes: [],
+      macro_item_count: 0,
+      headline_count: 0,
+      last_observed_at: null,
+      items: [],
+    },
+    {
+      country_scope: 'jp',
+      country_name: 'Japan',
+      coverage_status: 'missing',
+      coverage_label: 'Missing',
+      coverage_notes: [],
+      macro_item_count: 0,
+      headline_count: 0,
+      last_observed_at: null,
+      items: [],
+    },
+    {
+      country_scope: 'cn',
+      country_name: 'China',
+      coverage_status: 'missing',
+      coverage_label: 'Missing',
+      coverage_notes: [],
+      macro_item_count: 0,
+      headline_count: 0,
+      last_observed_at: null,
+      items: [],
+    },
+    {
+      country_scope: 'global',
+      country_name: 'Global',
+      coverage_status: 'verified',
+      coverage_label: 'Verified',
+      coverage_notes: [],
+      macro_item_count: 0,
+      headline_count: 1,
+      last_observed_at: fixtureTimestamp,
+      items: [],
+    },
+  ],
+  country_sections: [],
+  headlines: [
+    {
+      evidence_id: 'headline-1',
+      title: 'Global spillover headline',
+      summary: 'Spillover headline summary',
+      source: 'Reuters',
+      source_url: 'https://example.com/headline',
+      country_scope: 'global',
+      country_name: 'Global',
+      observed_at: fixtureTimestamp,
+      age: '1h ago',
+      coverage_status: 'verified',
+    },
+  ],
+  relationships: [
+    {
+      relationship_id: 'us-kr-economy-trade',
+      category: 'economy_trade',
+      label: 'Economy / Trade',
+      countries: ['us', 'kr'],
+      country_names: ['United States', 'South Korea'],
+      channels: ['usd', 'exports'],
+      summary: 'United States and South Korea share economy / trade signals.',
+      evidence_refs: ['us-dollar', 'kr-exports'],
+      source_urls: ['https://example.com/us-dollar', 'https://example.com/kr-exports'],
+      coverage_status: 'provisional',
+    },
+  ],
+  freshness: {
+    overall_status: 'fresh',
+    latest_observed_at: fixtureTimestamp,
+    items: [
+      { key: 'us-rates', title: 'U.S. rates evidence', age: '1h ago', status: 'fresh' },
+    ],
+  },
+  coverage: {
+    overall_status: 'provisional',
+    countries: [
+      { country_scope: 'us', country_name: 'United States', status: 'verified', notes: [] },
+      { country_scope: 'kr', country_name: 'South Korea', status: 'provisional', notes: ['placeholder provider id: KOSIS_EXPORTS_TOTAL_TO_VERIFY'] },
+      { country_scope: 'eu', country_name: 'Eurozone', status: 'missing', notes: [] },
+      { country_scope: 'jp', country_name: 'Japan', status: 'missing', notes: [] },
+      { country_scope: 'cn', country_name: 'China', status: 'missing', notes: [] },
+      { country_scope: 'global', country_name: 'Global', status: 'verified', notes: [] },
+    ],
+    packet_status: { US_PACKET: true, KR_PACKET: true, GLOBAL_SPILLOVER_PACKET: true },
+    missing_countries: ['eu', 'jp', 'cn'],
+  },
+  export_text: 'Fixture export text',
+}
+fixtureSnapshotSummary.country_sections = fixtureSnapshotSummary.countries
+
+export const fixtureSnapshotExportText = fixtureSnapshotSummary.export_text
 
 export const fixtureClaims: Claim[] = [
   {
