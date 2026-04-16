@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 
 import {
   ConsequenceTracePanel,
@@ -12,8 +12,14 @@ import {
 import { MacroFeedPanel } from './components/MacroFeedPanel'
 import { ExportPanel } from './components/ExportPanel'
 import './styles/warroom.css'
-import { createWarRoomApiClient } from './api/client'
-import type { DataMode, DebateMode } from './contracts'
+import { WarRoomApiError, createWarRoomApiClient } from './api/client'
+import type {
+  DataMode,
+  DebateMode,
+  Snapshot,
+  SnapshotRelationship,
+  SnapshotSummary,
+} from './contracts'
 import { describeManualSessionError } from './manualSession'
 import type {
   ArtifactBundle,
@@ -25,10 +31,14 @@ import { buildSessionViewModel } from './viewModels/sessionViewModel'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 const apiClient = createWarRoomApiClient({ baseUrl: API_BASE_URL })
-const DEFAULT_DATA_MODE: DataMode = 'live'
-const DEFAULT_DEBATE_MODE: DebateMode = 'deterministic'
-const DEFAULT_LLM_ROLLOUT_STAGE: 'one_analyst' | 'full' = 'one_analyst'
+const DEFAULT_DATA_MODE: DataMode = resolveDataMode(import.meta.env.VITE_WARROOM_DATA_MODE)
+const DEFAULT_DEBATE_MODE: DebateMode = resolveDebateMode(import.meta.env.VITE_WARROOM_DEBATE_MODE)
+const DEFAULT_LLM_ROLLOUT_STAGE: 'one_analyst' | 'full' = resolveLlmRolloutStage(
+  import.meta.env.VITE_WARROOM_LLM_ROLLOUT_STAGE,
+)
 const GlobePanel = lazy(async () => import('./components/GlobePanel'))
+
+type SnapshotLoadState = 'loading' | 'ready' | 'missing' | 'failed'
 
 export default function App() {
   const [session, setSession] = useState<SessionRecord | null>(null)
@@ -39,16 +49,58 @@ export default function App() {
   const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(null)
   const [selectedConsequenceId, setSelectedConsequenceId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [latestSnapshot, setLatestSnapshot] = useState<Snapshot | null>(null)
+  const [snapshotSummary, setSnapshotSummary] = useState<SnapshotSummary | null>(null)
+  const [snapshotExportText, setSnapshotExportText] = useState('')
+  const [snapshotLoadState, setSnapshotLoadState] = useState<SnapshotLoadState>('loading')
+  const [snapshotError, setSnapshotError] = useState<string | null>(null)
 
   const viewModel = useMemo(() => buildSessionViewModel(artifactBundle), [artifactBundle])
   const selectedMessage =
     viewModel.conversation.find((message) => message.id === selectedMessageId) ??
     viewModel.conversation[0] ??
     null
-  const effectiveSelectedCountryCode = selectedCountryCode ?? viewModel.countryDetails[0]?.countryCode ?? null
+  const effectiveSelectedCountryCode =
+    selectedCountryCode ?? viewModel.countryDetails[0]?.countryCode ?? null
   const selectedCountry =
-    viewModel.countryDetails.find((country) => country.countryCode === effectiveSelectedCountryCode) ??
-    null
+    viewModel.countryDetails.find(
+      (country) => country.countryCode === effectiveSelectedCountryCode,
+    ) ?? null
+
+  useEffect(() => {
+    void loadLatestSnapshotDashboard()
+  }, [])
+
+  async function loadLatestSnapshotDashboard() {
+    setSnapshotLoadState('loading')
+    setSnapshotError(null)
+    try {
+      const [snapshot, summary, exportText] = await Promise.all([
+        apiClient.fetchLatestSnapshot(),
+        apiClient.fetchLatestSnapshotSummary(),
+        apiClient.fetchLatestSnapshotExport(),
+      ])
+      setLatestSnapshot(snapshot)
+      setSnapshotSummary(summary)
+      setSnapshotExportText(exportText)
+      setSnapshotLoadState('ready')
+    } catch (unknownError) {
+      if (unknownError instanceof WarRoomApiError && unknownError.status === 404) {
+        setLatestSnapshot(null)
+        setSnapshotSummary(null)
+        setSnapshotExportText('')
+        setSnapshotLoadState('missing')
+        return
+      }
+      setLatestSnapshot(null)
+      setSnapshotSummary(null)
+      setSnapshotExportText('')
+      setSnapshotLoadState('failed')
+      setSnapshotError(
+        unknownError instanceof Error ? unknownError.message : 'Failed to load latest snapshot.',
+      )
+    }
+  }
 
   async function startManualSession() {
     setError(null)
@@ -75,6 +127,7 @@ export default function App() {
       setStatus('running')
       const prepared = await prepareSession(created.session_id)
       setSession(prepared.session)
+      await loadLatestSnapshotDashboard()
       const runResult = await runSession(created.session_id)
       setSession(runResult.session)
       setStatus(runResult.session.status)
@@ -95,51 +148,177 @@ export default function App() {
 
   return (
     <main className="war-room-shell">
-      <SessionControls session={session} status={status} error={error} defaultDataMode={DEFAULT_DATA_MODE} defaultDebateMode={DEFAULT_DEBATE_MODE} onStart={startManualSession} />
-      <div className="top-grid">
-        <HouseReportPanel
-          report={viewModel.houseReport}
-          coverage={viewModel.coverage}
-          latestAnalysis={viewModel.latestAnalysis}
-          selectedConsequenceId={selectedConsequenceId}
-          selectedCountryCode={effectiveSelectedCountryCode}
-          onSelectConsequence={setSelectedConsequenceId}
-          onSelectCountry={setSelectedCountryCode}
-        />
-        <GlobePanel
-          nodes={viewModel.geoNodes}
-          arcs={viewModel.geoArcs}
-          selectedCountryCode={effectiveSelectedCountryCode}
-          selectedConsequenceId={selectedConsequenceId}
-          onSelectCountry={setSelectedCountryCode}
-        />
-      </div>
-      <div className="content-grid">
-        <div className="main-stack">
-          <ConsequenceTracePanel
-            items={viewModel.consequenceTrace}
-            selectedConsequenceId={selectedConsequenceId}
-            onSelectConsequence={setSelectedConsequenceId}
-            onSelectMessage={setSelectedMessageId}
-            onSelectCountry={setSelectedCountryCode}
-          />
-          <ConversationPanel
-            messages={viewModel.conversation}
-            selectedMessageId={selectedMessage?.id ?? null}
-            onSelectMessage={setSelectedMessageId}
-          />
-        </div>
-        <div className="side-stack">
-          <CountryDetailPanel country={selectedCountry} />
-          <ProgressShell events={events} />
-          <DebateDrillDown selectedMessage={selectedMessage} bundle={artifactBundle} />
-        </div>
-      </div>
-      <div className="macro-grid">
-        <MacroFeedPanel evidence={artifactBundle?.evidence ?? []} />
-        <ExportPanel evidence={artifactBundle?.evidence ?? []} />
-      </div>
+      <SessionControls
+        session={session}
+        status={status}
+        error={error}
+        defaultDataMode={DEFAULT_DATA_MODE}
+        defaultDebateMode={DEFAULT_DEBATE_MODE}
+        onStart={startManualSession}
+      />
+      <SnapshotStatusPanel
+        loadState={snapshotLoadState}
+        error={snapshotError}
+        summary={snapshotSummary}
+        snapshot={latestSnapshot}
+      />
+      {snapshotSummary ? (
+        <>
+          <section className="panel" aria-labelledby="snapshot-overview-title">
+            <div className="panel-heading">
+              <p className="eyebrow">Default product path</p>
+              <h2 id="snapshot-overview-title">Latest snapshot on app boot</h2>
+            </div>
+            <div className="report-link-grid">
+              <span className="metric-pill">
+                Snapshot {snapshotSummary.snapshot_id}
+              </span>
+              <span className="metric-pill">
+                Coverage {snapshotSummary.coverage.overall_status}
+              </span>
+              <span className="metric-pill">
+                Freshness {snapshotSummary.freshness.overall_status}
+              </span>
+              <span className="metric-pill">
+                Evidence {snapshotSummary.total_evidence}
+              </span>
+            </div>
+            <p className="hero-copy">
+              The dashboard now boots from the latest persisted snapshot. Manual session/debate runs
+              remain optional and are shown below only when explicitly started.
+            </p>
+          </section>
+          <SnapshotRelationshipsPanel relationships={snapshotSummary.relationships} />
+          <div className="macro-grid">
+            <MacroFeedPanel
+              countries={snapshotSummary.countries}
+              headlines={snapshotSummary.headlines}
+            />
+            <ExportPanel exportText={snapshotExportText || snapshotSummary.export_text} />
+          </div>
+        </>
+      ) : null}
+      {artifactBundle ? (
+        <section className="manual-lane" aria-labelledby="manual-lane-title">
+          <div className="panel-heading">
+            <p className="eyebrow">Optional manual lane</p>
+            <h2 id="manual-lane-title">Manual debate/session results</h2>
+          </div>
+          <div className="top-grid">
+            <HouseReportPanel
+              report={viewModel.houseReport}
+              coverage={viewModel.coverage}
+              latestAnalysis={viewModel.latestAnalysis}
+              selectedConsequenceId={selectedConsequenceId}
+              selectedCountryCode={effectiveSelectedCountryCode}
+              onSelectConsequence={setSelectedConsequenceId}
+              onSelectCountry={setSelectedCountryCode}
+            />
+            <Suspense fallback={<section className="panel">Loading globe…</section>}>
+              <GlobePanel
+                nodes={viewModel.geoNodes}
+                arcs={viewModel.geoArcs}
+                selectedCountryCode={effectiveSelectedCountryCode}
+                selectedConsequenceId={selectedConsequenceId}
+                onSelectCountry={setSelectedCountryCode}
+              />
+            </Suspense>
+          </div>
+          <div className="content-grid">
+            <div className="main-stack">
+              <ConsequenceTracePanel
+                items={viewModel.consequenceTrace}
+                selectedConsequenceId={selectedConsequenceId}
+                onSelectConsequence={setSelectedConsequenceId}
+                onSelectMessage={setSelectedMessageId}
+                onSelectCountry={setSelectedCountryCode}
+              />
+              <ConversationPanel
+                messages={viewModel.conversation}
+                selectedMessageId={selectedMessage?.id ?? null}
+                onSelectMessage={setSelectedMessageId}
+              />
+            </div>
+            <div className="side-stack">
+              <CountryDetailPanel country={selectedCountry} />
+              <ProgressShell events={events} />
+              <DebateDrillDown selectedMessage={selectedMessage} bundle={artifactBundle} />
+            </div>
+          </div>
+        </section>
+      ) : null}
     </main>
+  )
+}
+
+function SnapshotStatusPanel({
+  loadState,
+  error,
+  summary,
+  snapshot,
+}: {
+  loadState: SnapshotLoadState
+  error: string | null
+  summary: SnapshotSummary | null
+  snapshot: Snapshot | null
+}) {
+  if (loadState === 'loading') {
+    return <section className="panel">Loading latest snapshot…</section>
+  }
+  if (loadState === 'missing') {
+    return (
+      <section className="panel">
+        No persisted snapshot found yet. Prepare one backend snapshot or run the scheduler to make
+        the default dashboard path available.
+      </section>
+    )
+  }
+  if (loadState === 'failed') {
+    return <section className="panel">Latest snapshot failed to load: {error}</section>
+  }
+  return (
+    <section className="panel">
+      Latest snapshot ready: {snapshot?.snapshot_id ?? summary?.snapshot_id ?? 'unknown'}
+    </section>
+  )
+}
+
+function SnapshotRelationshipsPanel({
+  relationships,
+}: {
+  relationships: SnapshotRelationship[]
+}) {
+  return (
+    <section className="panel" aria-labelledby="relationship-panel-title">
+      <div className="panel-heading">
+        <p className="eyebrow">Relationship MVP</p>
+        <h2 id="relationship-panel-title">Country relationships from snapshot evidence</h2>
+      </div>
+      {relationships.length > 0 ? (
+        <div className="report-card-grid">
+          {relationships.map((relationship) => (
+            <article key={relationship.relationship_id}>
+              <h3>{relationship.country_names.join(' ↔ ')}</h3>
+              <p>{relationship.summary}</p>
+              <p className="data-note">
+                {relationship.label} · {relationship.coverage_status} · {relationship.channels.join(', ')}
+              </p>
+              <ul className="compact-list">
+                {relationship.source_urls.slice(0, 3).map((sourceUrl) => (
+                  <li key={sourceUrl}>
+                    <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
+                      {sourceUrl}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p className="empty-state">No relationship entries are available in the latest snapshot.</p>
+      )}
+    </section>
   )
 }
 
