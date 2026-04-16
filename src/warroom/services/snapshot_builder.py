@@ -26,6 +26,7 @@ def build_snapshot(
     primary_translator: Translator | None = None,
     fallback_translator: Translator | None = None,
     score_inputs: dict[str, dict[str, bool | float]] | None = None,
+    fail_on_insufficient: bool = True,
 ) -> Snapshot:
     timestamp = built_at or datetime.now(UTC)
     resolved_snapshot_id = snapshot_id or f"{session_id}:snapshot"
@@ -72,6 +73,7 @@ def build_snapshot(
         resolved_snapshot_id,
         scored,
         generated_at=timestamp,
+        fail_on_insufficient=fail_on_insufficient,
     )
 
     return Snapshot(

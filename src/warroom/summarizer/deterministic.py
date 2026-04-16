@@ -265,14 +265,17 @@ def _build_coverage(snapshot: Snapshot, countries: list[dict[str, Any]]) -> dict
         else False
         for bucket in PacketBucket
     }
+    all_packets_sufficient = all(packet_status.values()) if packet_status else False
     country_statuses = [section["coverage_status"] for section in countries]
-    if all(status == "verified" for status in country_statuses if status != "missing") and not any(
-        status == "missing" for status in country_statuses
+    if (
+        all_packets_sufficient
+        and all(status == "verified" for status in country_statuses if status != "missing")
+        and not any(status == "missing" for status in country_statuses)
     ):
         overall_status = "verified"
     elif any(status == "verified" for status in country_statuses) or any(
         status == "provisional" for status in country_statuses
-    ):
+    ) or any(not status for status in packet_status.values()):
         overall_status = "provisional"
     else:
         overall_status = "missing"

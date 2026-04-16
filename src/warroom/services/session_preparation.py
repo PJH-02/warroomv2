@@ -69,33 +69,31 @@ class SnapshotPreparationService:
             }
 
         evidence_items = self._collect_live_evidence()
-        try:
-            snapshot = build_snapshot(
-                session_id,
-                evidence_items,
-                built_at=self.clock(),
-                primary_translator=self.primary_translator,
-                fallback_translator=self.fallback_translator,
-            )
-        except ValueError as exc:
-            if "Packet sufficiency failed" not in str(exc):
-                raise
-            sufficiency = evaluate_packet_sufficiency(evidence_items)
+        snapshot = build_snapshot(
+            session_id,
+            evidence_items,
+            built_at=self.clock(),
+            primary_translator=self.primary_translator,
+            fallback_translator=self.fallback_translator,
+            fail_on_insufficient=False,
+        )
+        degraded_buckets = [
+            bucket.value
+            for bucket, result in snapshot.packet_sufficiency.items()
+            if not result.is_sufficient
+        ]
+        fallback_reason = None
+        if degraded_buckets:
             details = "; ".join(
                 f"{bucket.value}: {', '.join(result.missing_requirements)}"
-                for bucket, result in sufficiency.items()
+                for bucket, result in snapshot.packet_sufficiency.items()
                 if not result.is_sufficient
             )
-            fallback_snapshot = _build_demo_snapshot(session_id)
-            return fallback_snapshot, {
-                "data_mode": DataMode.DEMO.value,
-                "collector_sources_used": sorted({item.source_family for item in evidence_items}),
-                "fallback_reason": f"Packet sufficiency failed. Details: {details}",
-            }
+            fallback_reason = f"partial_live_coverage: {details}"
         return snapshot, {
             "data_mode": data_mode.value,
             "collector_sources_used": sorted({item.source_family for item in evidence_items}),
-            "fallback_reason": None,
+            "fallback_reason": fallback_reason,
         }
 
     def _collect_live_evidence(self) -> list[Evidence]:
@@ -386,4 +384,3 @@ def _default_fetch_text(url: str) -> str:
     request = Request(url, headers={"User-Agent": "warroom-rss-collector"})
     with urlopen(request, timeout=30) as response:  # noqa: S310
         return response.read().decode("utf-8")
-

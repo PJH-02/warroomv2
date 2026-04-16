@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from warroom.models.enums import DataMode
 from warroom.services.session_preparation import SnapshotPreparationService
+from warroom.summarizer.deterministic import summarize_snapshot
 
 
 def test_snapshot_preparation_service_live_mode_calls_collectors_and_builds_snapshot(
@@ -62,10 +63,12 @@ def test_snapshot_preparation_service_live_mode_calls_collectors_and_builds_snap
     assert calls["ecos"] > 0
     assert calls["kosis"] > 0
     assert calls["gdelt"] > 0
-    assert calls["market"] == 6
+    assert calls["market"] == 10
     assert snapshot.session_id == "session-live"
     assert metadata["data_mode"] == "live"
-    assert metadata["fallback_reason"] is None
+    assert str(metadata["fallback_reason"]).startswith("partial_live_coverage:")
+    summary = summarize_snapshot(snapshot)
+    assert summary["coverage"]["overall_status"] == "provisional"
     assert set(metadata["collector_sources_used"]) >= {
         "fred",
         "ecos",

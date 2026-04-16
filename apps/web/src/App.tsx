@@ -276,9 +276,38 @@ function SnapshotStatusPanel({
   if (loadState === 'failed') {
     return <section className="panel">Latest snapshot failed to load: {error}</section>
   }
+  const collectedAt = snapshot?._collected_at ?? null
+  const preparationMetadata = snapshot?._preparation_metadata ?? {}
+  const fallbackReason =
+    typeof preparationMetadata.fallback_reason === 'string'
+      ? preparationMetadata.fallback_reason
+      : null
+  const missingCountries = summary?.coverage.missing_countries ?? []
   return (
     <section className="panel">
-      Latest snapshot ready: {snapshot?.snapshot_id ?? summary?.snapshot_id ?? 'unknown'}
+      <div className="panel-heading">
+        <p className="eyebrow">Snapshot truth</p>
+        <h2>Latest snapshot ready: {snapshot?.snapshot_id ?? summary?.snapshot_id ?? 'unknown'}</h2>
+      </div>
+      <div className="report-link-grid">
+        <span className="metric-pill">
+          Coverage {summary?.coverage.overall_status ?? 'unknown'}
+        </span>
+        <span className="metric-pill">
+          Freshness {summary?.freshness.overall_status ?? 'unknown'}
+        </span>
+        <span className="metric-pill">
+          Collected {collectedAt ? new Date(collectedAt).toLocaleString() : 'unknown'}
+        </span>
+      </div>
+      {fallbackReason ? (
+        <p className="mode-note">Degraded live path: {fallbackReason}</p>
+      ) : (
+        <p className="mode-note">No fallback reason recorded for the latest snapshot.</p>
+      )}
+      {missingCountries.length > 0 ? (
+        <p className="mode-note">Missing countries: {missingCountries.join(', ')}</p>
+      ) : null}
     </section>
   )
 }

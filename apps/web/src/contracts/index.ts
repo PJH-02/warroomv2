@@ -173,6 +173,8 @@ export interface Snapshot {
   packet_sufficiency: Partial<Record<PacketBucket, PacketSufficiency>>
   translation_failure_ids: string[]
   metadata: Record<string, unknown>
+  _collected_at?: IsoDateTimeString
+  _preparation_metadata?: Record<string, unknown>
 }
 
 export type SnapshotCoverageStatus = 'verified' | 'provisional' | 'unsupported' | 'missing'
