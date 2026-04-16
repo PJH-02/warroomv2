@@ -32,6 +32,10 @@ SYMBOL_COUNTRY_SCOPE: dict[str, CountryScope] = {
     "QQQ": CountryScope.US,
     "TLT": CountryScope.US,
     "EWY": CountryScope.KR,
+    "EWJ": CountryScope.JP,
+    "FXI": CountryScope.CN,
+    "VGK": CountryScope.EU,
+    "EEM": CountryScope.GLOBAL,
     "GLD": CountryScope.GLOBAL,
     "USO": CountryScope.GLOBAL,
 }
@@ -40,6 +44,12 @@ SYMBOL_COUNTRY_SCOPE: dict[str, CountryScope] = {
 def _packet_targets_for_scope(country_scope: CountryScope) -> list[PacketBucket]:
     if country_scope is CountryScope.KR:
         return [PacketBucket.KR]
+    if country_scope is CountryScope.EU:
+        return [PacketBucket.EU]
+    if country_scope is CountryScope.JP:
+        return [PacketBucket.JP]
+    if country_scope is CountryScope.CN:
+        return [PacketBucket.CN]
     if country_scope is CountryScope.GLOBAL:
         return [PacketBucket.GLOBAL_SPILLOVER]
     return [PacketBucket.US]

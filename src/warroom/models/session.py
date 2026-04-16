@@ -220,6 +220,19 @@ class CoverageSummary(BaseModel):
     last_updated_at: datetime
 
 
+class CountryBrief(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    country_code: str = Field(min_length=1)
+    country_name: str = Field(min_length=1)
+    region: str = Field(min_length=1)
+    summary: str = Field(min_length=1)
+    tags: list[str] = Field(default_factory=list)
+    evidence_refs: list[str] = Field(default_factory=list)
+    consequence_ids: list[str] = Field(default_factory=list)
+    message_ids: list[str] = Field(default_factory=list)
+
+
 class DeltaItem(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

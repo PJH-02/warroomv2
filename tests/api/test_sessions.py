@@ -26,6 +26,8 @@ def test_session_routes_create_list_fetch_and_run_manual_session(tmp_path: Path)
         "operator": "test",
         "data_mode": "demo",
         "debate_mode": "deterministic",
+        "moderator_mode": "deterministic",
+        "llm_rollout_stage": "disabled",
     }
 
     list_response = client.get("/api/sessions", params={"room_id": "room-a"})
@@ -52,7 +54,7 @@ def test_session_routes_create_list_fetch_and_run_manual_session(tmp_path: Path)
         "session-a/debate_trace.json",
         "session-a/delta.json",
     ]
-    assert [event["sequence"] for event in run_payload["events"]] == list(range(1, 13))
+    assert [event["sequence"] for event in run_payload["events"]] == list(range(1, 16))
     assert run_payload["events"][0]["event_type"] == "session_started"
     assert run_payload["events"][-1]["event_type"] == "session_completed"
 

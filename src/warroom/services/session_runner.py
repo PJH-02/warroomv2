@@ -204,6 +204,7 @@ class SessionRunner:
                     existing.metadata.get("debate_mode", DebateMode.DETERMINISTIC.value)
                 ),
                 llm_client=self.llm_client,
+                llm_rollout_stage=str(existing.metadata.get("llm_rollout_stage", "one_analyst")),
             )
         except Exception as exc:
             failed = running.model_copy(

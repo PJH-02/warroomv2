@@ -55,12 +55,24 @@ def run_committee_workflow(
     progress_callback: ProgressCallback | None = None,
     debate_mode: DebateMode = DebateMode.DETERMINISTIC,
     llm_client: object | None = None,
+    llm_rollout_stage: str = "one_analyst",
 ) -> WorkflowResult:
     """Run bounded committee rounds from a frozen snapshot to final synthesis."""
 
     def emit(event_type: str, round_name: str, message: str) -> None:
         if progress_callback is not None:
             progress_callback(event_type, round_name, message)
+
+    effective_llm_rollout_stage = (
+        llm_rollout_stage if llm_rollout_stage in {"one_analyst", "full"} else "one_analyst"
+    )
+
+    def llm_enabled(stage: str) -> bool:
+        if debate_mode is not DebateMode.LLM or llm_client is None:
+            return False
+        if effective_llm_rollout_stage == "full":
+            return True
+        return stage == "regime_brief"
 
     timestamp = started_at or datetime.now(UTC)
     session = Session(
@@ -70,7 +82,24 @@ def run_committee_workflow(
         created_at=timestamp,
         started_at=timestamp,
         snapshot_id=snapshot.snapshot_id,
-        metadata={"workflow": "phase3_deterministic"},
+        metadata={
+            "workflow": "phase3_deterministic",
+            "moderator_mode": "deterministic",
+            "llm_rollout_stage": effective_llm_rollout_stage,
+            "llm_active_stages": (
+                [
+                    "regime_brief",
+                    "opening_claims",
+                    "attack_drafts",
+                    "rebuttals",
+                    "risk_review",
+                    "arbitration",
+                    "pm_synthesis",
+                ]
+                if effective_llm_rollout_stage == "full" and debate_mode is DebateMode.LLM
+                else (["regime_brief"] if debate_mode is DebateMode.LLM else [])
+            ),
+        },
     )
     state = CommitteeState(session=session, snapshot=snapshot)
     emit("session_started", "session", "Manual session run started.")
@@ -78,7 +107,7 @@ def run_committee_workflow(
 
     regime_brief = (
         build_regime_brief_with_llm(snapshot, llm_client)
-        if debate_mode is DebateMode.LLM and llm_client is not None
+        if llm_enabled("regime_brief")
         else build_regime_brief(snapshot)
     )
     state = state.replace("regime_brief", regime_brief)
@@ -86,7 +115,7 @@ def run_committee_workflow(
 
     opening_claims = (
         build_all_opening_claims_with_llm(snapshot, regime_brief, llm_client)
-        if debate_mode is DebateMode.LLM and llm_client is not None
+        if llm_enabled("opening_claims")
         else build_all_opening_claims(snapshot, regime_brief)
     )
     for claim in opening_claims:
@@ -103,7 +132,7 @@ def run_committee_workflow(
 
     attacks = (
         build_attacks_with_llm(state.challenge_assignments, state.claims, snapshot, llm_client)
-        if debate_mode is DebateMode.LLM and llm_client is not None
+        if llm_enabled("attack_drafts")
         else build_attacks(state.challenge_assignments, state.claims, snapshot)
     )
     for attack in attacks:
@@ -112,7 +141,7 @@ def run_committee_workflow(
 
     rebuttals = (
         build_rebuttals_with_llm(state.claims, state.attacks, llm_client)
-        if debate_mode is DebateMode.LLM and llm_client is not None
+        if llm_enabled("rebuttals")
         else build_rebuttals(state.claims, state.attacks)
     )
     for rebuttal in rebuttals:
@@ -127,7 +156,7 @@ def run_committee_workflow(
             state.rebuttals,
             llm_client,
         )
-        if debate_mode is DebateMode.LLM and llm_client is not None
+        if llm_enabled("risk_review")
         else build_risk_review(
             snapshot.session_id,
             state.claims,
@@ -146,7 +175,7 @@ def run_committee_workflow(
             risk_review,
             llm_client,
         )
-        if debate_mode is DebateMode.LLM and llm_client is not None
+        if llm_enabled("arbitration")
         else build_verdicts(state.claims, state.attacks, state.rebuttals, risk_review)
     )
     for verdict in verdicts:
@@ -166,7 +195,7 @@ def run_committee_workflow(
             challenger_notes,
             llm_client,
         )
-        if debate_mode is DebateMode.LLM and llm_client is not None
+        if llm_enabled("pm_synthesis")
         else build_house_view(
             snapshot.session_id,
             state.claims,

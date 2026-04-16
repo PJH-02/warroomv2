@@ -8,6 +8,9 @@ from enum import StrEnum
 class CountryScope(StrEnum):
     US = "us"
     KR = "kr"
+    EU = "eu"
+    JP = "jp"
+    CN = "cn"
     GLOBAL = "global"
 
 
@@ -22,6 +25,9 @@ class EvidenceCategory(StrEnum):
 class PacketBucket(StrEnum):
     US = "US_PACKET"
     KR = "KR_PACKET"
+    EU = "EU_PACKET"
+    JP = "JP_PACKET"
+    CN = "CN_PACKET"
     GLOBAL_SPILLOVER = "GLOBAL_SPILLOVER_PACKET"
 
 
@@ -56,6 +62,8 @@ class SpilloverChannel(StrEnum):
     RISK_SENTIMENT = "risk_sentiment"
     LIQUIDITY = "liquidity"
     COMMODITIES = "commodities"
+    TRADE = "trade"
+    GEOPOLITICS = "geopolitics"
 
 
 class Stance(StrEnum):

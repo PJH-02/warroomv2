@@ -19,14 +19,14 @@ export type SessionStatus =
 export type DataMode = 'demo' | 'live'
 export type DebateMode = 'deterministic' | 'llm'
 
-export type CountryScope = 'us' | 'kr' | 'global'
+export type CountryScope = 'us' | 'kr' | 'eu' | 'jp' | 'cn' | 'global'
 export type EvidenceCategory =
   | 'macro_series'
   | 'official_release'
   | 'news'
   | 'x_post'
   | 'market_proxy'
-export type PacketBucket = 'US_PACKET' | 'KR_PACKET' | 'GLOBAL_SPILLOVER_PACKET'
+export type PacketBucket = 'US_PACKET' | 'KR_PACKET' | 'EU_PACKET' | 'JP_PACKET' | 'CN_PACKET' | 'GLOBAL_SPILLOVER_PACKET'
 export type RuntimePhase =
   | 'session_build'
   | 'macro_pre_read'
@@ -54,6 +54,8 @@ export type SpilloverChannel =
   | 'risk_sentiment'
   | 'liquidity'
   | 'commodities'
+  | 'trade'
+  | 'geopolitics'
 export type Stance =
   | 'bullish'
   | 'bearish'
@@ -376,6 +378,17 @@ export interface CoverageSummary {
   last_updated_at: IsoDateTimeString
 }
 
+export interface CountryBrief {
+  country_code: string
+  country_name: string
+  region: string
+  summary: string
+  tags: string[]
+  evidence_refs: string[]
+  consequence_ids: string[]
+  message_ids: string[]
+}
+
 export interface DeltaItem {
   aspect: string
   summary: string
@@ -399,4 +412,5 @@ export interface ArtifactsBundle {
   debate_consequence_trace?: DebateConsequenceTrace | null
   geo_relationships?: GeoRelationships | null
   coverage?: CoverageSummary | null
+  country_briefs?: CountryBrief[] | null
 }

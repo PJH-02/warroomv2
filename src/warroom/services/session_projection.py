@@ -12,6 +12,7 @@ from warroom.models.enums import CountryScope, PacketBucket, SpilloverChannel
 from warroom.models.evidence import Evidence
 from warroom.models.session import (
     ClaimSurvival,
+    CountryBrief,
     CoverageSummary,
     DebateConsequenceItem,
     DebateConsequenceTrace,
@@ -30,6 +31,7 @@ class SessionProjectionBundle(NamedTuple):
     debate_consequence_trace: DebateConsequenceTrace
     geo_relationships: GeoRelationships
     coverage: CoverageSummary
+    country_briefs: list[CountryBrief]
 
 
 COUNTRY_METADATA = {
@@ -85,6 +87,7 @@ def derive_session_projections(
         debate_consequence_trace=consequence_trace,
         geo_relationships=geo_relationships,
         coverage=derive_coverage_summary(snapshot),
+        country_briefs=derive_country_briefs(snapshot, geo_relationships, consequence_trace),
     )
 
 
@@ -369,6 +372,45 @@ def derive_coverage_summary(snapshot: Snapshot) -> CoverageSummary:
         missing_regions=missing_regions,
         last_updated_at=snapshot.built_at,
     )
+
+
+def derive_country_briefs(
+    snapshot: Snapshot,
+    geo_relationships: GeoRelationships,
+    consequence_trace: DebateConsequenceTrace,
+) -> list[CountryBrief]:
+    evidence_by_id = {item.evidence_id: item for item in snapshot.evidence_items}
+    briefs: list[CountryBrief] = []
+    for node in geo_relationships.nodes:
+        linked_consequences = [
+            item for item in consequence_trace.items if node.country_code in item.affected_countries
+        ]
+        evidence_refs = _ordered_unique(node.evidence_refs)[:6]
+        message_ids = _ordered_unique(
+            [
+                *node.message_ids,
+                *(message_id for item in linked_consequences for message_id in item.message_ids),
+            ]
+        )[:8]
+        top_evidence_titles = [
+            evidence_by_id[ref].title for ref in evidence_refs if ref in evidence_by_id
+        ][:2]
+        summary_parts = [node.summary]
+        if top_evidence_titles:
+            summary_parts.append("Top refs: " + "; ".join(top_evidence_titles))
+        briefs.append(
+            CountryBrief(
+                country_code=node.country_code,
+                country_name=node.country_name,
+                region=node.region,
+                summary=" ".join(summary_parts),
+                tags=node.top_channels[:4],
+                evidence_refs=evidence_refs,
+                consequence_ids=[item.id for item in linked_consequences],
+                message_ids=message_ids,
+            )
+        )
+    return briefs
 
 
 def _packet_label(bucket: PacketBucket) -> str:

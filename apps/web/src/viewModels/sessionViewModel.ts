@@ -1,6 +1,7 @@
 import type {
   ArtifactsBundle,
   ClaimSurvival,
+  CountryBrief,
   CoverageSummary,
   DebateConsequenceItem,
   DebateMessage,
@@ -82,7 +83,12 @@ export function buildSessionViewModel(bundle: ArtifactBundle | null): SessionVie
     geoNodes,
     geoArcs: bundle?.geo_relationships?.arcs ?? [],
     coverage: bundle?.coverage ?? null,
-    countryDetails: buildCountryDetails(geoNodes, consequenceTrace, evidence),
+    countryDetails: buildCountryDetails(
+      bundle?.country_briefs ?? null,
+      geoNodes,
+      consequenceTrace,
+      evidence,
+    ),
   }
 }
 
@@ -103,11 +109,33 @@ export function formatPhaseLabel(phase: string): string {
 }
 
 function buildCountryDetails(
+  countryBriefs: CountryBrief[] | null,
   nodes: GeoNode[],
   consequenceTrace: DebateConsequenceItem[],
   evidence: EvidenceItem[],
 ): CountryDetail[] {
   const evidenceById = new Map(evidence.map((item) => [item.evidence_id, item]))
+  const nodeByCountryCode = new Map(nodes.map((node) => [node.country_code, node]))
+  if (countryBriefs && countryBriefs.length > 0) {
+    return countryBriefs.map((brief) => {
+      const topEvidence = brief.evidence_refs
+        .map((ref) => evidenceById.get(ref))
+        .filter((item): item is EvidenceItem => item != null)
+        .sort((left, right) => right.importance_score - left.importance_score)[0]
+      const node = nodeByCountryCode.get(brief.country_code)
+      return {
+        countryCode: brief.country_code,
+        countryName: brief.country_name,
+        region: brief.region,
+        summary: brief.summary,
+        topEvidenceTitle: topEvidence?.title ?? 'Trusted evidence available in the frozen snapshot.',
+        evidenceRefs: brief.evidence_refs,
+        consequenceIds: brief.consequence_ids,
+        messageIds: brief.message_ids,
+        topChannels: brief.tags.length > 0 ? brief.tags : (node?.top_channels ?? []),
+      }
+    })
+  }
   return nodes.map((node) => {
     const consequences = consequenceTrace.filter((item) =>
       item.affected_countries.includes(node.country_code),

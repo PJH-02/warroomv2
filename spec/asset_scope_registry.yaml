@@ -1,29 +1,42 @@
-version: 2026-04-09
-registry_id: ai-analyst-war-room-asset-scope-v1
+version: 2026-04-16
+registry_id: ai-analyst-war-room-asset-scope-v2
 packet_buckets:
   US_PACKET:
     description: U.S. official macro, release, and market context for U.S.-facing roles.
     country_scopes: [us]
     minimum_requirements:
-      official_or_release_items: 8
-      market_proxy_items: 4
+      official_or_release_items: 6
+      market_proxy_items: 2
   KR_PACKET:
     description: Korea official macro, release, and market context for Korea-facing roles.
     country_scopes: [kr]
     minimum_requirements:
-      official_or_release_items: 8
-      market_proxy_items: 3
-      required_cross_market_items:
-        - kr.usdkrw_spot
+      official_or_release_items: 3
+      market_proxy_items: 1
+  EU_PACKET:
+    description: Eurozone official macro and market context.
+    country_scopes: [eu]
+    minimum_requirements:
+      official_or_release_items: 2
+      market_proxy_items: 1
+  JP_PACKET:
+    description: Japan official macro and market context.
+    country_scopes: [jp]
+    minimum_requirements:
+      official_or_release_items: 1
+      market_proxy_items: 1
+  CN_PACKET:
+    description: China official macro and market context.
+    country_scopes: [cn]
+    minimum_requirements:
+      official_or_release_items: 1
+      market_proxy_items: 1
   GLOBAL_SPILLOVER_PACKET:
     description: Cross-market spillover evidence linking U.S. macro conditions into Korea and EM conclusions.
-    country_scopes: [us, kr, global]
+    country_scopes: [us, kr, eu, jp, cn, global]
     minimum_requirements:
-      total_items: 5
+      total_items: 3
       spillover_channels: 2
-      required_series_keys:
-        - us.ust_2y_yield
-        - us.broad_dollar_index
 asset_scopes:
   - asset_scope: us_equities
     label: U.S. Equities
@@ -71,7 +84,6 @@ asset_scopes:
       - kr.kosdaq_index
       - kr.exports_semiconductors
       - kr.industrial_production
-      - kr.usdkrw_spot
       - us.ust_2y_yield
     market_proxy_symbols: [EWY]
   - asset_scope: kr_rates_fx
@@ -83,7 +95,6 @@ asset_scopes:
       - kr.policy_rate
       - kr.govt_3y_yield
       - kr.govt_10y_yield
-      - kr.usdkrw_spot
       - us.policy_rate_effective
       - us.broad_dollar_index
     market_proxy_symbols: [EWY]
@@ -95,7 +106,6 @@ asset_scopes:
     supporting_series_keys:
       - us.real_10y_yield
       - us.broad_dollar_index
-      - kr.usdkrw_spot
       - us.vix
     market_proxy_symbols: [GLD, USO]
   - asset_scope: em_spillover
@@ -103,21 +113,20 @@ asset_scopes:
     country_scope: global
     primary_roles: [em_spillover_manager]
     packet_targets: [US_PACKET, KR_PACKET, GLOBAL_SPILLOVER_PACKET]
-    spillover_channels: [rates, usd, exports, semiconductors, risk_sentiment]
+    spillover_channels: [rates, usd, exports, semiconductors, risk_sentiment, trade, geopolitics]
     supporting_series_keys:
       - us.policy_rate_effective
       - us.ust_2y_yield
       - us.broad_dollar_index
       - kr.exports_total
       - kr.exports_semiconductors
-      - kr.usdkrw_spot
       - kr.trade_balance
 cross_role_consumers:
   evidence_curator:
     packet_targets: []
     consumes_artifacts: [raw_evidence, normalized_evidence]
   macro_regime_analyst:
-    packet_targets: [US_PACKET, KR_PACKET, GLOBAL_SPILLOVER_PACKET]
+    packet_targets: [US_PACKET, KR_PACKET, EU_PACKET, JP_PACKET, CN_PACKET, GLOBAL_SPILLOVER_PACKET]
     consumes_artifacts: [snapshot]
   moderator:
     packet_targets: []

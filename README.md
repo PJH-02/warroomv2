@@ -28,7 +28,7 @@ A run follows this shape:
 
 ## Active implementation note
 
-The approved next slice is the **house-view-first globe integration** tracked in `.omx/plans/prd-warroomv2-house-view-first.md`. For the current code-to-plan gap analysis and rollout order, see `docs/house-view-first-integration-audit.md`.
+The active human-facing plan is `docs/warroomv2-original-order-plan.md`. It consolidates the current implementation plan, task list, PRD, and test spec around the snapshot-first original-order dashboard goal.
 
 The current frontend includes the required MVP panels:
 
@@ -461,13 +461,8 @@ Do not delete `.omx/` unless you intentionally want to remove orchestration stat
 Read these when changing behavior:
 
 1. `AGENTS.md` — workspace agent/development rules
-2. `docs/ai-analyst-war-room-mvp-adopted-decisions-for-codex.md` — binding MVP decisions
-3. `docs/prd-ai-analyst-war-room.md` — product requirements
-4. `docs/test-spec-ai-analyst-war-room.md` — verification requirements
-5. `docs/SPEC.md` — domain and artifact specification
-6. `docs/BUILD.md` — lean architecture and delivery plan
-7. `docs/TASKS.md` — phase/task breakdown
-8. `docs/LOCAL_RUN.md` — compact local run guide
+2. `docs/warroomv2-original-order-plan.md` — canonical planning doc (requirements, phases, tasks, verification)
+3. `docs/LOCAL_RUN.md` — compact local/Docker run guide
 
 ## Development principles
 

@@ -54,6 +54,9 @@ def fetch_artifacts_bundle(
         "debate_consequence_trace": projections.debate_consequence_trace.model_dump(mode="json"),
         "geo_relationships": projections.geo_relationships.model_dump(mode="json"),
         "coverage": projections.coverage.model_dump(mode="json"),
+        "country_briefs": [
+            item.model_dump(mode="json") for item in projections.country_briefs
+        ],
     }
 
 

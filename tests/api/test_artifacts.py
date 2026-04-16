@@ -22,6 +22,7 @@ def test_artifact_routes_fetch_drilldown_bundle_and_named_artifacts(tmp_path: Pa
     assert bundle['debate_consequence_trace']['items']
     assert bundle['geo_relationships']['nodes']
     assert bundle['coverage']['packet_status']['US_PACKET'] is True
+    assert bundle['country_briefs'][0]['country_code'] == 'us'
 
     evidence_response = client.get('/api/evidence/us-rates')
     assert evidence_response.status_code == 200

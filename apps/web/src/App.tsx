@@ -1,15 +1,16 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 
 import {
   ConsequenceTracePanel,
   ConversationPanel,
   CountryDetailPanel,
   DebateDrillDown,
-  GlobePanel,
   HouseReportPanel,
   ProgressShell,
   SessionControls,
 } from './components/WarRoomPanels'
+import { MacroFeedPanel } from './components/MacroFeedPanel'
+import { ExportPanel } from './components/ExportPanel'
 import './styles/warroom.css'
 import { createWarRoomApiClient } from './api/client'
 import type { DataMode, DebateMode } from './contracts'
@@ -24,8 +25,10 @@ import { buildSessionViewModel } from './viewModels/sessionViewModel'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 const apiClient = createWarRoomApiClient({ baseUrl: API_BASE_URL })
-const DEFAULT_DATA_MODE = resolveDataMode(import.meta.env.VITE_WARROOM_DATA_MODE)
-const DEFAULT_DEBATE_MODE = resolveDebateMode(import.meta.env.VITE_WARROOM_DEBATE_MODE)
+const DEFAULT_DATA_MODE: DataMode = 'live'
+const DEFAULT_DEBATE_MODE: DebateMode = 'deterministic'
+const DEFAULT_LLM_ROLLOUT_STAGE: 'one_analyst' | 'full' = 'one_analyst'
+const GlobePanel = lazy(async () => import('./components/GlobePanel'))
 
 export default function App() {
   const [session, setSession] = useState<SessionRecord | null>(null)
@@ -92,12 +95,16 @@ export default function App() {
 
   return (
     <main className="war-room-shell">
-      <SessionControls session={session} status={status} error={error} onStart={startManualSession} />
+      <SessionControls session={session} status={status} error={error} defaultDataMode={DEFAULT_DATA_MODE} defaultDebateMode={DEFAULT_DEBATE_MODE} onStart={startManualSession} />
       <div className="top-grid">
         <HouseReportPanel
           report={viewModel.houseReport}
           coverage={viewModel.coverage}
           latestAnalysis={viewModel.latestAnalysis}
+          selectedConsequenceId={selectedConsequenceId}
+          selectedCountryCode={effectiveSelectedCountryCode}
+          onSelectConsequence={setSelectedConsequenceId}
+          onSelectCountry={setSelectedCountryCode}
         />
         <GlobePanel
           nodes={viewModel.geoNodes}
@@ -128,6 +135,10 @@ export default function App() {
           <DebateDrillDown selectedMessage={selectedMessage} bundle={artifactBundle} />
         </div>
       </div>
+      <div className="macro-grid">
+        <MacroFeedPanel evidence={artifactBundle?.evidence ?? []} />
+        <ExportPanel evidence={artifactBundle?.evidence ?? []} />
+      </div>
     </main>
   )
 }
@@ -137,7 +148,12 @@ function createSession(): Promise<SessionRecord> {
     room_id: 'macro-room',
     data_mode: DEFAULT_DATA_MODE,
     debate_mode: DEFAULT_DEBATE_MODE,
-    metadata: { operator: 'frontend' },
+    metadata: {
+      operator: 'frontend',
+      ...(DEFAULT_DEBATE_MODE === 'llm'
+        ? { llm_rollout_stage: DEFAULT_LLM_ROLLOUT_STAGE }
+        : {}),
+    },
   })
 }
 
@@ -160,6 +176,10 @@ function resolveDebateMode(value: string | undefined): DebateMode {
   return value === 'llm' ? 'llm' : 'deterministic'
 }
 
+function resolveLlmRolloutStage(value: string | undefined): 'one_analyst' | 'full' {
+  return value === 'full' ? 'full' : 'one_analyst'
+}
+
 function fetchArtifactsBundle(sessionId: string): Promise<ArtifactBundle> {
   return apiClient.fetchArtifactsBundle(sessionId)
 }
@@ -175,6 +195,8 @@ function streamSessionEvents(
   const source = new EventSource(`${API_BASE_URL}/api/sessions/${sessionId}/events`)
   const eventTypes = [
     'session_started',
+    'live_collection_started',
+    'live_collection_completed',
     'snapshot_prepared',
     'snapshot_built',
     'regime_brief_completed',

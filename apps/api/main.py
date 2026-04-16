@@ -13,7 +13,7 @@ from warroom.services.session_preparation import SnapshotPreparationService
 from warroom.services.session_runner import SessionRunner
 from warroom.storage import FileSystemArtifactStore, SQLiteStore
 
-from .routes import artifacts, events, sessions
+from .routes import artifacts, events, sessions, snapshots
 from .routes.dependencies import (
     get_event_log,
     get_llm_client,
@@ -62,6 +62,7 @@ def create_app(
     app.include_router(sessions.router)
     app.include_router(artifacts.router)
     app.include_router(events.router)
+    app.include_router(snapshots.router)
 
     @app.get("/health")
     def health() -> dict[str, str]:

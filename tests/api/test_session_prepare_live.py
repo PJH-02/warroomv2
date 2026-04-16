@@ -83,6 +83,14 @@ def test_prepare_live_route_uses_backend_snapshot_service(
     }
     assert payload["snapshot"]["session_id"] == "session-live"
 
+    replay_response = client.get(
+        "/api/sessions/session-live/events",
+        params={"close_after_replay": "true"},
+    )
+    assert replay_response.status_code == 200
+    assert "event: live_collection_started" in replay_response.text
+    assert "event: live_collection_completed" in replay_response.text
+
 
 def test_prepare_live_route_fails_clearly_when_required_keys_are_missing(tmp_path: Path) -> None:
     client = TestClient(

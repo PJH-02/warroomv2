@@ -1,6 +1,7 @@
 import type {
   ArtifactsBundle,
   Claim,
+  CountryBrief,
   CoverageSummary,
   DebateConsequenceTrace,
   DebateTrace,
@@ -248,6 +249,29 @@ export const fixtureCoverage: CoverageSummary = {
   last_updated_at: fixtureTimestamp,
 }
 
+export const fixtureCountryBriefs: CountryBrief[] = [
+  {
+    country_code: 'us',
+    country_name: 'United States',
+    region: 'North America',
+    summary: 'survived with action keep; verdict=accepted. Top refs: U.S. rates evidence; U.S. dollar evidence',
+    tags: ['usd'],
+    evidence_refs: ['us-rates', 'us-dollar'],
+    consequence_ids: ['consequence:claim-us-rates'],
+    message_ids: [`${fixtureSessionId}:turn-0`, `${fixtureSessionId}:turn-1`],
+  },
+  {
+    country_code: 'kr',
+    country_name: 'South Korea',
+    region: 'East Asia',
+    summary: 'survived with action reduce_confidence; verdict=weakened. Top refs: Korea exports evidence; Korea FX evidence',
+    tags: ['exports', 'usd'],
+    evidence_refs: ['kr-exports', 'kr-fx'],
+    consequence_ids: ['consequence:claim-kr-fx'],
+    message_ids: [`${fixtureSessionId}:turn-0`, `${fixtureSessionId}:turn-2`],
+  },
+]
+
 export const fixtureArtifactsBundle: ArtifactsBundle = {
   evidence: fixtureEvidence,
   regime_brief: {
@@ -327,6 +351,7 @@ export const fixtureArtifactsBundle: ArtifactsBundle = {
   debate_consequence_trace: fixtureDebateConsequenceTrace,
   geo_relationships: fixtureGeoRelationships,
   coverage: fixtureCoverage,
+  country_briefs: fixtureCountryBriefs,
 }
 
 export const fixtureRunSessionResponse: RunSessionResponse = {

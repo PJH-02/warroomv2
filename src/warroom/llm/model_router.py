@@ -21,8 +21,8 @@ class ModelTier(StrEnum):
 class ModelRouterConfig:
     """Environment-backed model IDs and client parameters."""
 
-    low_cost_model: str = "gemini-flash-lite"
-    synthesis_model: str = "gemini-flash"
+    low_cost_model: str = "gemini-2.5-flash"
+    synthesis_model: str = "gemini-2.5-flash"
     api_key: str | None = None
     base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     timeout_seconds: float = 30.0

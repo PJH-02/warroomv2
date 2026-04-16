@@ -86,6 +86,7 @@ test('client builds typed query reads and artifact bundle responses', async () =
   assert.equal(bundle.house_report.title, 'House View First Report')
   assert.equal(bundle.geo_relationships.nodes[0].country_code, 'us')
   assert.equal(bundle.coverage.packet_status.US_PACKET, true)
+  assert.equal(bundle.country_briefs[0].country_code, 'us')
 })
 
 test('client raises typed API errors from backend envelopes', async () => {

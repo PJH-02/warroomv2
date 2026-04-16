@@ -86,7 +86,12 @@ class SnapshotPreparationService:
                 for bucket, result in sufficiency.items()
                 if not result.is_sufficient
             )
-            raise ValueError(f"{exc}. Details: {details}") from exc
+            fallback_snapshot = _build_demo_snapshot(session_id)
+            return fallback_snapshot, {
+                "data_mode": DataMode.DEMO.value,
+                "collector_sources_used": sorted({item.source_family for item in evidence_items}),
+                "fallback_reason": f"Packet sufficiency failed. Details: {details}",
+            }
         return snapshot, {
             "data_mode": data_mode.value,
             "collector_sources_used": sorted({item.source_family for item in evidence_items}),
@@ -94,50 +99,71 @@ class SnapshotPreparationService:
         }
 
     def _collect_live_evidence(self) -> list[Evidence]:
-        fred_api_key = _required_env("FRED_API_KEY")
-        ecos_api_key = _required_env("ECOS_API_KEY")
-        kosis_api_key = _required_env("KOSIS_API_KEY")
+        fred_api_key = _optional_env("FRED_API_KEY")
+        ecos_api_key = _optional_env("ECOS_API_KEY")
+        kosis_api_key = _optional_env("KOSIS_API_KEY")
 
         evidence_items: list[Evidence] = []
         errors: list[str] = []
 
-        for key in FRED_SERIES_CATALOG:
-            try:
-                evidence_items.append(
-                    fetch_fred_series(
-                        key,
-                        api_key=fred_api_key,
-                        fetch_json=self.fetch_json,
+        # --- U.S. FRED macro series ---
+        if fred_api_key:
+            for key in FRED_SERIES_CATALOG:
+                try:
+                    evidence_items.append(
+                        fetch_fred_series(
+                            key,
+                            api_key=fred_api_key,
+                            fetch_json=self.fetch_json,
+                        )
                     )
-                )
-            except Exception as exc:  # noqa: BLE001 - aggregate for operator visibility
-                errors.append(f"fred:{key}: {exc}")
+                except Exception as exc:  # noqa: BLE001 - aggregate for operator visibility
+                    errors.append(f"fred:{key}: {exc}")
 
-        for key in ECOS_SERIES_CATALOG:
-            try:
-                evidence_items.append(
-                    fetch_ecos_series(
-                        key,
-                        api_key=ecos_api_key,
-                        fetch_json=self.fetch_json,
+        # --- Korea ECOS macro series ---
+        if ecos_api_key:
+            for key in ECOS_SERIES_CATALOG:
+                try:
+                    evidence_items.append(
+                        fetch_ecos_series(
+                            key,
+                            api_key=ecos_api_key,
+                            fetch_json=self.fetch_json,
+                        )
                     )
-                )
-            except Exception as exc:  # noqa: BLE001
-                errors.append(f"ecos:{key}: {exc}")
+                except Exception as exc:  # noqa: BLE001
+                    errors.append(f"ecos:{key}: {exc}")
 
-        for key in KOSIS_SERIES_CATALOG:
-            try:
-                evidence_items.append(
-                    fetch_kosis_series(
-                        key,
-                        api_key=kosis_api_key,
-                        fetch_json=self.fetch_json,
+        # --- Korea KOSIS macro series ---
+        if kosis_api_key:
+            for key in KOSIS_SERIES_CATALOG:
+                try:
+                    evidence_items.append(
+                        fetch_kosis_series(
+                            key,
+                            api_key=kosis_api_key,
+                            fetch_json=self.fetch_json,
+                        )
                     )
-                )
-            except Exception as exc:  # noqa: BLE001
-                errors.append(f"kosis:{key}: {exc}")
+                except Exception as exc:  # noqa: BLE001
+                    errors.append(f"kosis:{key}: {exc}")
 
-        for symbol in ("SPY", "QQQ", "TLT", "EWY", "GLD", "USO"):
+        # --- EU ECB macro series (free, no key) ---
+        try:
+            from warroom.collectors.eu.ecb import collect_ecb
+            evidence_items.extend(collect_ecb(fetch_json=self.fetch_json))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"ecb: {exc}")
+
+        # --- JP/CN World Bank indicators (free, no key) ---
+        try:
+            from warroom.collectors.global.worldbank import collect_worldbank
+            evidence_items.extend(collect_worldbank(fetch_json=self.fetch_json))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"worldbank: {exc}")
+
+        # --- Market proxy ETFs (expanded coverage) ---
+        for symbol in ("SPY", "QQQ", "TLT", "EWY", "GLD", "USO", "EWJ", "FXI", "VGK", "EEM"):
             try:
                 evidence_items.append(
                     fetch_market_proxy(
@@ -148,18 +174,30 @@ class SnapshotPreparationService:
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"market:{symbol}: {exc}")
 
+        # --- GDELT news (expanded geopolitics/trade queries) ---
         try:
             evidence_items.extend(
                 collect_gdelt(
                     [
                         "Federal Reserve inflation rates",
                         "Bank of Korea won exports semiconductors",
+                        "ECB European Central Bank interest rates",
+                        "China trade tariffs sanctions",
+                        "Japan Bank of Japan monetary policy",
+                        "geopolitical risk conflict sanctions",
                     ],
                     fetch_json=self.fetch_json,
                 )
             )
         except Exception as exc:  # noqa: BLE001
             errors.append(f"gdelt: {exc}")
+
+        # --- RSS news headlines (free, no key) ---
+        try:
+            from warroom.collectors.global.rss_news import collect_rss_news
+            evidence_items.extend(collect_rss_news(fetch_text=_default_fetch_text))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"rss: {exc}")
 
         if not evidence_items:
             raise ValueError(
@@ -292,6 +330,11 @@ def _required_env(name: str) -> str:
     return value
 
 
+def _optional_env(name: str) -> str | None:
+    """Return env var value or None if not set."""
+    return os.getenv(name) or None
+
+
 def _apply_live_annotations(evidence: Evidence) -> Evidence:
     semantic_key = evidence.semantic_key
     spillover_channels = list(evidence.spillover_channels)
@@ -337,3 +380,10 @@ def _default_price_fetcher(symbol: str) -> dict[str, object]:
         "observed_at": datetime.fromtimestamp(timestamp, tz=UTC).isoformat(),
         "source_url": f"https://finance.yahoo.com/quote/{symbol}",
     }
+
+
+def _default_fetch_text(url: str) -> str:
+    request = Request(url, headers={"User-Agent": "warroom-rss-collector"})
+    with urlopen(request, timeout=30) as response:  # noqa: S310
+        return response.read().decode("utf-8")
+

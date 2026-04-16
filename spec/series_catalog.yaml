@@ -35,6 +35,10 @@ market_proxy_defaults:
     - GLD
     - USO
     - EWY
+    - EWJ
+    - FXI
+    - VGK
+    - EEM
   forbidden_symbols:
     - EWZ
 series:

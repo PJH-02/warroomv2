@@ -372,6 +372,7 @@ def test_workflow_can_use_llm_for_regime_brief_openings_attacks_and_rebuttals() 
         started_at=BASE_TIME,
         debate_mode=DebateMode.LLM,
         llm_client=client,
+        llm_rollout_stage="full",
     )
 
     assert client.calls > 3
@@ -568,6 +569,7 @@ def test_workflow_can_use_llm_through_risk_review() -> None:
         started_at=BASE_TIME,
         debate_mode=DebateMode.LLM,
         llm_client=client,
+        llm_rollout_stage="full",
     )
 
     assert client.calls > 4
@@ -762,6 +764,7 @@ def test_workflow_can_use_llm_through_arbiter() -> None:
         started_at=BASE_TIME,
         debate_mode=DebateMode.LLM,
         llm_client=client,
+        llm_rollout_stage="full",
     )
 
     assert client.calls > 5
@@ -956,11 +959,59 @@ def test_workflow_can_use_llm_through_pm_synthesis() -> None:
         started_at=BASE_TIME,
         debate_mode=DebateMode.LLM,
         llm_client=client,
+        llm_rollout_stage="full",
     )
 
     assert client.calls > 6
     assert result.state.house_view is not None
     assert result.state.house_view.us_view == "LLM U.S. view"
+
+def test_workflow_defaults_to_one_analyst_llm_rollout() -> None:
+    class FakeLlmClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def generate_text(
+            self,
+            prompt: str,
+            *,
+            tier,
+            system_instruction=None,
+            response_mime_type="application/json",
+        ):
+            self.calls += 1
+            return type(
+                "Resp",
+                (),
+                {
+                    "text": json.dumps(
+                        {
+                            "brief_id": "session-1:regime-brief",
+                            "session_id": "session-1",
+                            "summary": "LLM-generated regime brief.",
+                            "regime_label": "cross-market macro transition",
+                            "key_drivers": ["U.S. rates evidence", "Korea exports evidence"],
+                            "evidence_ids": ["us-rates", "kr-exports"],
+                            "spillover_summary": "Rates and exports spill over into Korea.",
+                        }
+                    )
+                },
+            )()
+
+    client = FakeLlmClient()
+    result = run_committee_workflow(
+        make_snapshot(),
+        attack_budget=1,
+        started_at=BASE_TIME,
+        debate_mode=DebateMode.LLM,
+        llm_client=client,
+    )
+
+    assert client.calls == 1
+    assert result.state.session is not None
+    assert result.state.session.metadata["moderator_mode"] == "deterministic"
+    assert result.state.session.metadata["llm_rollout_stage"] == "one_analyst"
+    assert result.state.session.metadata["llm_active_stages"] == ["regime_brief"]
 
 
 def test_session_runner_returns_complete_session_bundle() -> None:

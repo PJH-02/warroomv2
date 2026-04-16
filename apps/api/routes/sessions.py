@@ -88,6 +88,12 @@ def create_session(
                 "trigger": "manual",
                 "data_mode": request.data_mode.value,
                 "debate_mode": request.debate_mode.value,
+                "moderator_mode": "deterministic",
+                "llm_rollout_stage": (
+                    str(request.metadata.get("llm_rollout_stage", "one_analyst"))
+                    if request.debate_mode is DebateMode.LLM
+                    else "disabled"
+                ),
                 **request.metadata,
             },
         )
@@ -140,8 +146,15 @@ def run_session(
         f"{session_id}/delta.json",
     ]
     events: list[EventEnvelope] = []
+    suppress_terminal_events_from_runner = True
 
     def emit_progress(event_type: str, round_name: str, message: str) -> None:
+        nonlocal suppress_terminal_events_from_runner
+        if (
+            suppress_terminal_events_from_runner
+            and event_type in {"checkpoint_saved", "session_completed"}
+        ):
+            return
         status_for_event = event_status[0]
         if event_type == "session_failed":
             status_for_event = SessionStatus.FAILED
@@ -181,6 +194,9 @@ def run_session(
     emit_progress("geo_projection_built", "geo", "Thin globe relationships projected.")
     emit_progress("house_report_built", "report", "House report projection built.")
     event_status[0] = result.session.status
+    suppress_terminal_events_from_runner = False
+    emit_progress("checkpoint_saved", "persistence", "Run artifacts persisted locally.")
+    emit_progress("session_completed", "session", "Session completed.")
     return RunSessionResponse(session=result.session, artifact_refs=artifact_refs, events=events)
 
 
@@ -209,6 +225,16 @@ def prepare_session(
         )
 
     try:
+        if request.data_mode is DataMode.LIVE:
+            event_log.append(
+                session_id=session_id,
+                room_id=session.room_id,
+                status=session.status,
+                event_type="live_collection_started",
+                round_name="collection",
+                artifact_refs=[],
+                message="Live collector lifecycle started.",
+            )
         snapshot, preparation_metadata = preparation_service.prepare_snapshot(
             session_id,
             data_mode=request.data_mode,
@@ -219,6 +245,12 @@ def prepare_session(
             metadata_update={
                 **preparation_metadata,
                 "debate_mode": request.debate_mode.value,
+                "moderator_mode": "deterministic",
+                "llm_rollout_stage": (
+                    str(session.metadata.get("llm_rollout_stage", "one_analyst"))
+                    if request.debate_mode is DebateMode.LLM
+                    else "disabled"
+                ),
             },
         )
     except ValueError as exc:
@@ -226,6 +258,16 @@ def prepare_session(
     except Exception as exc:  # noqa: BLE001 - provider/network/runtime failure surfaced to caller
         raise _api_error("session_prepare_failed", str(exc), 502, session_id=session_id) from exc
 
+    if request.data_mode is DataMode.LIVE:
+        event_log.append(
+            session_id=session_id,
+            room_id=updated_session.room_id,
+            status=updated_session.status,
+            event_type="live_collection_completed",
+            round_name="collection",
+            artifact_refs=[f"{session_id}/snapshot.json"],
+            message="Live collector lifecycle completed with a trusted frozen snapshot.",
+        )
     event_log.append(
         session_id=session_id,
         room_id=updated_session.room_id,

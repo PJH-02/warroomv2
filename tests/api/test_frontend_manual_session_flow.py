@@ -17,7 +17,11 @@ def test_frontend_demo_snapshot_runs_end_to_end(tmp_path: Path) -> None:
 
     create_response = client.post(
         '/api/sessions',
-        json={'room_id': 'macro-room', 'session_id': 'frontend-demo', 'metadata': {'operator': 'frontend'}},
+        json={
+            'room_id': 'macro-room',
+            'session_id': 'frontend-demo',
+            'metadata': {'operator': 'frontend'},
+        },
     )
     assert create_response.status_code == 201
 
@@ -44,3 +48,4 @@ def test_frontend_demo_snapshot_runs_end_to_end(tmp_path: Path) -> None:
     assert bundle['house_report']['consequence_ids']
     assert bundle['geo_relationships']['nodes']
     assert bundle['coverage']['packet_status']['US_PACKET'] is True
+    assert bundle['country_briefs']

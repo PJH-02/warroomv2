@@ -17,16 +17,24 @@ type SessionControlsProps = {
   session: SessionRecord | null
   status: SessionStatus | 'idle'
   error: string | null
+  defaultDataMode: string
+  defaultDebateMode: string
   onStart: () => void
 }
 
-export function SessionControls({ session, status, error, onStart }: SessionControlsProps) {
+export function SessionControls({ session, status, error, defaultDataMode, defaultDebateMode, onStart }: SessionControlsProps) {
   const isBusy = status === 'created' || status === 'running'
-  const dataMode = typeof session?.metadata?.data_mode === 'string' ? session.metadata.data_mode : null
+  const dataMode = (typeof session?.metadata?.data_mode === 'string' ? session.metadata.data_mode : null) || defaultDataMode
   const debateMode =
-    typeof session?.metadata?.debate_mode === 'string' ? session.metadata.debate_mode : null
+    (typeof session?.metadata?.debate_mode === 'string' ? session.metadata.debate_mode : null) || defaultDebateMode
   const fallbackReason =
     typeof session?.metadata?.fallback_reason === 'string' ? session.metadata.fallback_reason : null
+  const moderatorMode =
+    typeof session?.metadata?.moderator_mode === 'string' ? session.metadata.moderator_mode : null
+  const llmRolloutStage =
+    typeof session?.metadata?.llm_rollout_stage === 'string'
+      ? session.metadata.llm_rollout_stage
+      : null
 
   return (
     <section className="panel hero-panel" aria-labelledby="war-room-title">
@@ -45,6 +53,12 @@ export function SessionControls({ session, status, error, onStart }: SessionCont
             {dataMode ? <span className="mode-pill">Data: {formatModeLabel(dataMode)}</span> : null}
             {debateMode ? (
               <span className="mode-pill">Debate: {formatModeLabel(debateMode)}</span>
+            ) : null}
+            {moderatorMode ? (
+              <span className="mode-pill">Moderator: {formatModeLabel(moderatorMode)}</span>
+            ) : null}
+            {debateMode === 'llm' && llmRolloutStage ? (
+              <span className="mode-pill">LLM rollout: {formatModeLabel(llmRolloutStage)}</span>
             ) : null}
           </div>
         ) : null}
@@ -72,9 +86,21 @@ type HouseReportPanelProps = {
   report: HouseReport | null
   coverage: CoverageSummary | null
   latestAnalysis: LatestAnalysis | null
+  selectedConsequenceId: string | null
+  selectedCountryCode: string | null
+  onSelectConsequence: (consequenceId: string) => void
+  onSelectCountry: (countryCode: string) => void
 }
 
-export function HouseReportPanel({ report, coverage, latestAnalysis }: HouseReportPanelProps) {
+export function HouseReportPanel({
+  report,
+  coverage,
+  latestAnalysis,
+  selectedConsequenceId,
+  selectedCountryCode,
+  onSelectConsequence,
+  onSelectCountry,
+}: HouseReportPanelProps) {
   return (
     <section className="panel report-panel" aria-labelledby="house-report-title">
       <div className="panel-heading">
@@ -111,6 +137,54 @@ export function HouseReportPanel({ report, coverage, latestAnalysis }: HouseRepo
           <article>
             <h3>Evidence refs</h3>
             <EvidenceRefs refs={report.evidence_refs} />
+          </article>
+          <article>
+            <h3>Linked consequence paths</h3>
+            {report.consequence_ids.length > 0 ? (
+              <div className="report-link-grid">
+                {report.consequence_ids.map((consequenceId) => (
+                  <button
+                    key={consequenceId}
+                    type="button"
+                    className={
+                      consequenceId === selectedConsequenceId
+                        ? 'metric-pill report-link-button selected'
+                        : 'metric-pill report-link-button'
+                    }
+                    onClick={() => onSelectConsequence(consequenceId)}
+                  >
+                    {consequenceId}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p>No consequence trace links attached yet.</p>
+            )}
+          </article>
+          <article>
+            <h3>Country drill-down</h3>
+            {coverage?.countries_covered.length ? (
+              <div className="report-link-grid">
+                {coverage.countries_covered
+                  .filter((country) => country !== 'global')
+                  .map((country) => (
+                    <button
+                      key={country}
+                      type="button"
+                      className={
+                        country === selectedCountryCode
+                          ? 'metric-pill report-link-button selected'
+                          : 'metric-pill report-link-button'
+                      }
+                      onClick={() => onSelectCountry(country)}
+                    >
+                      {country.toUpperCase()}
+                    </button>
+                  ))}
+              </div>
+            ) : (
+              <p>Country drill-down appears after projection coverage is available.</p>
+            )}
           </article>
           <article>
             <h3>Dissent preserved</h3>
@@ -161,90 +235,6 @@ export function HouseReportPanel({ report, coverage, latestAnalysis }: HouseRepo
   )
 }
 
-type GlobePanelProps = {
-  nodes: GeoNode[]
-  arcs: GeoArc[]
-  selectedCountryCode: string | null
-  selectedConsequenceId: string | null
-  onSelectCountry: (countryCode: string) => void
-}
-
-export function GlobePanel({
-  nodes,
-  arcs,
-  selectedCountryCode,
-  selectedConsequenceId,
-  onSelectCountry,
-}: GlobePanelProps) {
-  const positions = new Map(nodes.map((node) => [node.country_code, projectNode(node)]))
-
-  return (
-    <section className="panel globe-panel" aria-labelledby="globe-title">
-      <div className="panel-heading">
-        <p className="eyebrow">Thin globe milestone</p>
-        <h2 id="globe-title">Country relationship globe</h2>
-      </div>
-      <div className="globe-stage">
-        <svg className="globe-arcs" viewBox="0 0 100 100" preserveAspectRatio="none">
-          {arcs.map((arc) => {
-            const source = positions.get(arc.source_country_code)
-            const target = positions.get(arc.target_country_code)
-            if (!source || !target) {
-              return null
-            }
-            const highlighted =
-              arc.source_country_code === selectedCountryCode ||
-              arc.target_country_code === selectedCountryCode ||
-              arc.id === selectedConsequenceId
-            return (
-              <path
-                key={arc.id}
-                d={buildArcPath(source.x, source.y, target.x, target.y)}
-                className={highlighted ? 'arc-line arc-highlighted' : 'arc-line'}
-                style={{ opacity: 0.35 + arc.intensity * 0.65 }}
-              />
-            )
-          })}
-        </svg>
-        <div className="globe-sphere" aria-hidden="true">
-          <div className="globe-sphere-core" />
-          <div className="globe-sphere-ring globe-sphere-ring-a" />
-          <div className="globe-sphere-ring globe-sphere-ring-b" />
-        </div>
-        {nodes.map((node) => {
-          const point = positions.get(node.country_code)
-          const selected = node.country_code === selectedCountryCode
-          return (
-            <button
-              key={node.country_code}
-              type="button"
-              className={selected ? 'geo-node selected' : 'geo-node'}
-              style={{
-                left: `${point?.x ?? 50}%`,
-                top: `${point?.y ?? 50}%`,
-                width: `${22 + node.weight * 22}px`,
-                height: `${22 + node.weight * 22}px`,
-              }}
-              onClick={() => onSelectCountry(node.country_code)}
-            >
-              <span>{node.country_code.toUpperCase()}</span>
-            </button>
-          )
-        })}
-      </div>
-      <ul className="geo-legend compact-list">
-        {arcs.map((arc) => (
-          <li key={arc.id}>
-            <strong>
-              {arc.source_country_code.toUpperCase()} → {arc.target_country_code.toUpperCase()}
-            </strong>{' '}
-            · {arc.relation_type} · {arc.summary}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
 
 type ConsequenceTracePanelProps = {
   items: DebateConsequenceItem[]
@@ -467,19 +457,6 @@ function EvidenceRefs({ refs }: EvidenceRefsProps) {
   }
 
   return <p className="refs">Evidence refs: {refs.join(', ')}</p>
-}
-
-function projectNode(node: GeoNode) {
-  return {
-    x: 50 + (node.longitude / 180) * 34,
-    y: 50 - (node.latitude / 90) * 22,
-  }
-}
-
-function buildArcPath(sourceX: number, sourceY: number, targetX: number, targetY: number) {
-  const controlX = (sourceX + targetX) / 2
-  const controlY = Math.min(sourceY, targetY) - 14
-  return `M ${sourceX} ${sourceY} Q ${controlX} ${controlY} ${targetX} ${targetY}`
 }
 
 function statusLabel(status: SessionStatus | 'idle'): string {

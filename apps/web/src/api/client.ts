@@ -63,7 +63,7 @@ export class WarRoomApiError extends Error {
 }
 
 export function createWarRoomApiClient(options: WarRoomApiClientOptions = {}) {
-  const fetcher = options.fetchFn ?? globalThis.fetch
+  const fetcher = options.fetchFn ?? globalThis.fetch.bind(globalThis)
   if (!fetcher) {
     throw new Error('War Room API client requires a fetch implementation')
   }
@@ -375,6 +375,9 @@ function ensureArtifactsBundle(value: unknown): ArtifactsBundle {
   }
   if (record.coverage != null) {
     ensureCoverageSummary(record.coverage)
+  }
+  if (record.country_briefs != null) {
+    ensureArray(record.country_briefs, 'artifacts.country_briefs')
   }
   return record as unknown as ArtifactsBundle
 }
