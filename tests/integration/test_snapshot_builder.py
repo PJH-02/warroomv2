@@ -159,6 +159,7 @@ def test_snapshot_builder_runs_end_to_end_with_mocked_steps() -> None:
         evidence_items,
         built_at=datetime(2026, 4, 9, tzinfo=UTC),
         primary_translator=primary_translator,
+        fail_on_insufficient=False,
     )
 
     assert snapshot.session_id == "session-1"
@@ -174,6 +175,9 @@ def test_snapshot_builder_runs_end_to_end_with_mocked_steps() -> None:
     assert snapshot.packet_sufficiency[PacketBucket.US].is_sufficient is True
     assert snapshot.packet_sufficiency[PacketBucket.KR].is_sufficient is True
     assert snapshot.packet_sufficiency[PacketBucket.GLOBAL_SPILLOVER].is_sufficient is True
+    assert snapshot.packet_sufficiency[PacketBucket.EU].is_sufficient is False
+    assert snapshot.packet_sufficiency[PacketBucket.JP].is_sufficient is False
+    assert snapshot.packet_sufficiency[PacketBucket.CN].is_sufficient is False
     assert "kr-failed-translation" in snapshot.translation_failure_ids
     kr_packet = next(packet for packet in snapshot.packets if packet.bucket is PacketBucket.KR)
     assert "kr-failed-translation" not in kr_packet.evidence_ids
