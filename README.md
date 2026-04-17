@@ -202,7 +202,7 @@ For a true live run, the backend requires:
 - `FRED_API_KEY`
 - `ECOS_API_KEY`
 - `KOSIS_API_KEY`
-- `WARROOM_LLM_API_KEY` or `GEMINI_API_KEY`
+- `WARROOM_LLM_API_KEY` or `ZAI_API_KEY`
 
 ## Run locally
 
@@ -335,7 +335,7 @@ docker run --rm -p 8000:8000 \
   ai-analyst-war-room:local
 ```
 
-You may use `GEMINI_API_KEY` instead of `WARROOM_LLM_API_KEY` if that is the key your environment provides.
+You may use `ZAI_API_KEY` instead of `WARROOM_LLM_API_KEY` if that is the key your environment provides.
 
 Helper command:
 
@@ -343,7 +343,7 @@ Helper command:
 export FRED_API_KEY=...
 export ECOS_API_KEY=...
 export KOSIS_API_KEY=...
-export WARROOM_LLM_API_KEY=... # or export GEMINI_API_KEY=...
+export WARROOM_LLM_API_KEY=... # or export ZAI_API_KEY=...
 make docker-live-llm
 ```
 

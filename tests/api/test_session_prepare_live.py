@@ -115,7 +115,7 @@ def test_prepare_live_route_fails_clearly_when_required_keys_are_missing(tmp_pat
     assert prepare_response.status_code == 400
     payload = prepare_response.json()
     assert payload["detail"]["error_code"] == "session_prepare_failed"
-    assert "WARROOM_LLM_API_KEY or GEMINI_API_KEY is required" in payload["detail"]["message"]
+    assert "WARROOM_LLM_API_KEY or ZAI_API_KEY is required" in payload["detail"]["message"]
 
 
 def test_prepare_live_llm_route_fails_clearly_when_llm_key_is_missing(tmp_path: Path) -> None:
@@ -141,4 +141,4 @@ def test_prepare_live_llm_route_fails_clearly_when_llm_key_is_missing(tmp_path: 
     assert prepare_response.status_code == 400
     payload = prepare_response.json()
     assert payload["detail"]["error_code"] == "session_prepare_failed"
-    assert "WARROOM_LLM_API_KEY or GEMINI_API_KEY is required" in payload["detail"]["message"]
+    assert "WARROOM_LLM_API_KEY or ZAI_API_KEY is required" in payload["detail"]["message"]

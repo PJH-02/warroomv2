@@ -1,4 +1,4 @@
-"""Concrete MVP LLM client setup using the standard library."""
+"""Concrete MVP LLM client setup using direct HTTP calls."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, cast
 from urllib.error import HTTPError
-from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from warroom.llm.model_router import ModelRouter, ModelRouterConfig, ModelTier
@@ -29,7 +28,7 @@ class LLMClientError(RuntimeError):
 
 
 class GenerativeLanguageClient:
-    """Small concrete client for Google-compatible generateContent calls."""
+    """Small concrete client for Z.AI-compatible chat completion calls."""
 
     def __init__(
         self,
@@ -53,23 +52,28 @@ class GenerativeLanguageClient:
         response_mime_type: str = "application/json",
     ) -> LLMResponse:
         if not self.config.api_key:
-            raise LLMClientError("WARROOM_LLM_API_KEY or GEMINI_API_KEY is required for LLM calls")
+            raise LLMClientError("WARROOM_LLM_API_KEY or ZAI_API_KEY is required for LLM calls")
 
         model = self.router.model_for_tier(tier)
-        endpoint = self._endpoint_for_model(model)
-        payload: dict[str, object] = {
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"responseMimeType": response_mime_type},
-        }
+        messages: list[dict[str, str]] = []
         if system_instruction:
-            payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
+            messages.append({"role": "system", "content": system_instruction})
+        messages.append({"role": "user", "content": prompt})
+        payload: dict[str, object] = {
+            "model": model,
+            "messages": messages,
+        }
 
         request = Request(
-            endpoint,
+            self._endpoint(),
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Authorization": f"Bearer {self.config.api_key}",
+                "Content-Type": "application/json",
+            },
             method="POST",
         )
+
         try:
             raw_bytes = self._transport(request, self.config.timeout_seconds)
         except HTTPError as exc:
@@ -83,10 +87,8 @@ class GenerativeLanguageClient:
             raise LLMClientError("LLM response was not a JSON object")
         return LLMResponse(model=model, text=_extract_text(raw), raw=raw)
 
-    def _endpoint_for_model(self, model: str) -> str:
-        base = self.config.base_url.rstrip("/")
-        query = urlencode({"key": self.config.api_key or ""})
-        return f"{base}/models/{model}:generateContent?{query}"
+    def _endpoint(self) -> str:
+        return f"{self.config.base_url.rstrip('/')}/chat/completions"
 
     @staticmethod
     def _default_transport(request: Request, timeout_seconds: float) -> bytes:
@@ -95,20 +97,19 @@ class GenerativeLanguageClient:
 
 
 def _extract_text(payload: Mapping[str, Any]) -> str:
-    candidates = payload.get("candidates")
-    if not isinstance(candidates, list) or not candidates:
-        raise LLMClientError("LLM response did not contain candidates")
-    first = candidates[0]
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise LLMClientError("LLM response did not contain choices")
+    first = choices[0]
     if not isinstance(first, Mapping):
-        raise LLMClientError("LLM candidate was not an object")
-    content = first.get("content")
-    if not isinstance(content, Mapping):
-        raise LLMClientError("LLM candidate did not contain content")
-    parts = content.get("parts")
-    if not isinstance(parts, list):
-        raise LLMClientError("LLM content did not contain parts")
-    texts = [part.get("text") for part in parts if isinstance(part, Mapping)]
-    joined = "".join(text for text in texts if isinstance(text, str)).strip()
-    if not joined:
+        raise LLMClientError("LLM choice was not an object")
+    message = first.get("message")
+    if not isinstance(message, Mapping):
+        raise LLMClientError("LLM choice did not contain message")
+    content = message.get("content")
+    if not isinstance(content, str):
+        raise LLMClientError("LLM response content was not text")
+    text = content.strip()
+    if not text:
         raise LLMClientError("LLM response text was empty")
-    return joined
+    return text

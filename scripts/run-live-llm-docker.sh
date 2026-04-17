@@ -17,8 +17,8 @@ done
 if (( ${#missing[@]} > 0 )); then
   printf 'Missing required env vars for live+llm run:\n' >&2
   printf '  - %s\n' "${missing[@]}" >&2
-  if [[ -z "${WARROOM_LLM_API_KEY:-}" && -z "${GEMINI_API_KEY:-}" ]]; then
-    printf '  - WARROOM_LLM_API_KEY or GEMINI_API_KEY\n' >&2
+  if [[ -z "${WARROOM_LLM_API_KEY:-}" && -z "${ZAI_API_KEY:-}" ]]; then
+    printf '  - WARROOM_LLM_API_KEY or ZAI_API_KEY\n' >&2
   fi
   exit 1
 fi
@@ -45,5 +45,5 @@ docker run --rm \
   -e ECOS_API_KEY \
   -e KOSIS_API_KEY \
   -e WARROOM_LLM_API_KEY \
-  -e GEMINI_API_KEY \
+  -e ZAI_API_KEY \
   "$image_name"

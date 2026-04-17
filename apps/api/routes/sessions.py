@@ -220,7 +220,7 @@ def prepare_session(
     if request.debate_mode is DebateMode.LLM and not llm_client.config.api_key:
         raise _api_error(
             "session_prepare_failed",
-            "WARROOM_LLM_API_KEY or GEMINI_API_KEY is required for debate_mode=llm",
+            "WARROOM_LLM_API_KEY or ZAI_API_KEY is required for debate_mode=llm",
             400,
             session_id=session_id,
         )

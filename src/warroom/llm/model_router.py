@@ -21,10 +21,10 @@ class ModelTier(StrEnum):
 class ModelRouterConfig:
     """Environment-backed model IDs and client parameters."""
 
-    low_cost_model: str = "gemini-2.5-flash"
-    synthesis_model: str = "gemini-2.5-flash"
+    low_cost_model: str = "glm-4.5-flash"
+    synthesis_model: str = "glm-4.7-flash"
     api_key: str | None = None
-    base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    base_url: str = "https://api.z.ai/api/paas/v4/"
     timeout_seconds: float = 30.0
 
     @classmethod
@@ -34,7 +34,7 @@ class ModelRouterConfig:
         return cls(
             low_cost_model=source.get("WARROOM_LOW_COST_MODEL", cls.low_cost_model),
             synthesis_model=source.get("WARROOM_SYNTHESIS_MODEL", cls.synthesis_model),
-            api_key=source.get("WARROOM_LLM_API_KEY") or source.get("GEMINI_API_KEY"),
+            api_key=source.get("WARROOM_LLM_API_KEY") or source.get("ZAI_API_KEY"),
             base_url=source.get("WARROOM_LLM_BASE_URL", cls.base_url),
             timeout_seconds=float(timeout) if timeout is not None else cls.timeout_seconds,
         )

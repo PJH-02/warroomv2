@@ -63,7 +63,7 @@ For `live + llm` mode you must provide your own values for:
 - `FRED_API_KEY`
 - `ECOS_API_KEY`
 - `KOSIS_API_KEY`
-- `WARROOM_LLM_API_KEY`
+- `WARROOM_LLM_API_KEY` or `ZAI_API_KEY`
 
 Optional frontend defaults:
 - `VITE_WARROOM_DATA_MODE=demo|live`
