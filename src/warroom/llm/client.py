@@ -63,6 +63,8 @@ class GenerativeLanguageClient:
             "model": model,
             "messages": messages,
         }
+        if response_mime_type == "application/json":
+            payload["response_format"] = {"type": "json_object"}
 
         request = Request(
             self._endpoint(),
