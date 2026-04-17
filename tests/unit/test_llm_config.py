@@ -84,7 +84,37 @@ def test_client_builds_request_and_extracts_text() -> None:
         {"role": "system", "content": "System rules"},
         {"role": "user", "content": "Return JSON"},
     ]
+    assert payload["response_format"] == {"type": "json_object"}
     assert response.raw == {"choices": [{"message": {"content": '{"ok": true}'}}]}
+
+
+def test_client_leaves_plain_text_requests_in_default_text_mode() -> None:
+    seen: dict[str, object] = {}
+
+    def transport(request: Request, timeout: float) -> bytes:
+        payload_bytes = request.data
+        assert isinstance(payload_bytes, bytes)
+        seen["payload"] = json.loads(payload_bytes)
+        seen["timeout"] = timeout
+        return json.dumps({"choices": [{"message": {"content": "plain text"}}]}).encode("utf-8")
+
+    client = GenerativeLanguageClient(
+        ModelRouter(
+            ModelRouterConfig(
+                low_cost_model="cheap-model",
+                synthesis_model="smart-model",
+                api_key="key-1",
+            )
+        ),
+        transport=transport,
+    )
+
+    response = client.generate_text("Return text", response_mime_type="text/plain")
+
+    assert response.text == "plain text"
+    payload = seen["payload"]
+    assert isinstance(payload, dict)
+    assert "response_format" not in payload
 
 
 def test_client_requires_api_key() -> None:
