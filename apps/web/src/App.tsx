@@ -283,6 +283,7 @@ function SnapshotStatusPanel({
       ? preparationMetadata.fallback_reason
       : null
   const missingCountries = summary?.coverage.missing_countries ?? []
+  const sourceHealth = Array.isArray(summary?.source_health) ? summary.source_health : []
   return (
     <section className="panel">
       <div className="panel-heading">
@@ -307,6 +308,11 @@ function SnapshotStatusPanel({
       )}
       {missingCountries.length > 0 ? (
         <p className="mode-note">Missing countries: {missingCountries.join(', ')}</p>
+      ) : null}
+      {sourceHealth.length > 0 ? (
+        <p className="mode-note">
+          Source health: {sourceHealth.map((item) => `${item.component_id}:${item.status}`).join(' · ')}
+        </p>
       ) : null}
     </section>
   )

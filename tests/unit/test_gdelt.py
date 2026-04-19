@@ -13,6 +13,8 @@ SPACING_SECONDS = gdelt.SPACING_SECONDS
 build_gdelt_query = gdelt.build_gdelt_query
 collect_gdelt = gdelt.collect_gdelt
 fetch_gdelt_family = gdelt.fetch_gdelt_family
+fetch_gdelt_bigquery_family = gdelt.fetch_gdelt_bigquery_family
+build_gdelt_bigquery_sql = gdelt.build_gdelt_bigquery_sql
 
 
 def test_build_gdelt_query_templates_the_query_family() -> None:
@@ -74,6 +76,7 @@ def test_collect_gdelt_enforces_article_cap_and_spacing() -> None:
         fetch_json=fake_fetch,
         sleep=sleeps.append,
         article_cap=200,
+        source="doc_api",
     )
 
     assert len(evidence_items) == MAX_ARTICLES_PER_QUERY * 2
@@ -89,3 +92,67 @@ def test_collect_gdelt_rejects_more_than_six_query_families() -> None:
             ["a", "b", "c", "d", "e", "f", "g"],
             fetch_json=lambda _url: {"articles": []},
         )
+
+
+def test_build_gdelt_bigquery_sql_targets_gdg_partitioned_last_15_minutes() -> None:
+    sql = build_gdelt_bigquery_sql(
+        "Federal Reserve inflation rates",
+        article_cap=10,
+        interval_minutes=15,
+    )
+
+    assert "gdelt-bq.gdeltv2.gdg_partitioned" in sql
+    assert "INTERVAL 15 MINUTE" in sql
+    assert "page_title" in sql
+    assert "page_url" in sql
+    assert "LIMIT 10" in sql
+
+
+def test_fetch_gdelt_bigquery_family_uses_injected_query() -> None:
+    seen = {}
+
+    def fake_query(sql: str) -> list[dict[str, str]]:
+        seen["sql"] = sql
+        return [
+            {
+                "url": "https://example.com/a",
+                "title": "Fed inflation article",
+                "seendate": "20260409T010203Z",
+            }
+        ]
+
+    articles = fetch_gdelt_bigquery_family(
+        "Federal Reserve inflation rates",
+        bigquery_query=fake_query,
+        article_cap=5,
+        interval_minutes=15,
+    )
+
+    assert len(articles) == 1
+    assert "gdelt-bq.gdeltv2.gdg_partitioned" in seen["sql"]
+
+
+def test_collect_gdelt_defaults_to_bigquery_and_falls_back_to_doc_api() -> None:
+    def fake_bigquery(_sql: str) -> list[dict[str, str]]:
+        raise RuntimeError("no adc")
+
+    def fake_fetch(url: str) -> object:
+        assert "gdeltproject.org" in url
+        return {
+            "articles": [
+                {
+                    "url": "https://example.com/article",
+                    "title": "Fallback article",
+                    "seendate": "20260409T010203Z",
+                }
+            ]
+        }
+
+    evidence_items = collect_gdelt(
+        ["Federal Reserve inflation rates"],
+        fetch_json=fake_fetch,
+        bigquery_query=fake_bigquery,
+    )
+
+    assert len(evidence_items) == 1
+    assert evidence_items[0].metadata["gdelt_backend"] == "doc_api"

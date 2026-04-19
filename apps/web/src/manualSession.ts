@@ -16,7 +16,8 @@ export function describeManualSessionError(error: unknown, sessionId: string | n
     if (resolvedSessionId) {
       parts.push(`session: ${resolvedSessionId}`)
     }
-    return `${parts.join(' · ')}. ${troubleshooting}`
+    const guidance = classifyApiErrorGuidance(apiError)
+    return `${parts.join(' · ')}. ${guidance} ${troubleshooting}`.trim()
   }
 
   const message = error instanceof Error ? error.message : String(error)
@@ -25,4 +26,22 @@ export function describeManualSessionError(error: unknown, sessionId: string | n
     parts.push(`session: ${sessionId}`)
   }
   return `${parts.join(' · ')}. ${troubleshooting}`
+}
+
+function classifyApiErrorGuidance(error: WarRoomApiError): string {
+  const message = error.message.toLowerCase()
+
+  if (message.includes('authentication failed') || message.includes('http 401')) {
+    return 'Check that your LLM API key is valid and has no inline comment or trailing text in the shell or .env file.'
+  }
+
+  if (message.includes('api_key') || message.includes('required for debate_mode=llm')) {
+    return 'Set WARROOM_LLM_API_KEY or ZAI_API_KEY before running live + llm mode.'
+  }
+
+  if (message.includes('timed out') || message.includes('timeout')) {
+    return 'The LLM provider timed out. Retry once; if it persists, verify provider health and network reachability.'
+  }
+
+  return ''
 }

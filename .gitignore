@@ -17,7 +17,7 @@ __pycache__/
 .venv
 .warroom
 .warroom-docker
-
+.env
 apps/web/node_modules/
 
 # Local runtime/build artifacts

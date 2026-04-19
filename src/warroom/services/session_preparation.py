@@ -14,7 +14,6 @@ from warroom.collectors.kr.ecos import ECOS_SERIES_CATALOG, fetch_ecos_series
 from warroom.collectors.kr.kosis import KOSIS_SERIES_CATALOG, fetch_kosis_series
 from warroom.collectors.providers.market_proxy import fetch_market_proxy
 from warroom.collectors.us.fred import FRED_SERIES_CATALOG, fetch_fred_series
-from warroom.evidence.packet_builder import evaluate_packet_sufficiency
 from warroom.evidence.translate import Translator
 from warroom.models.enums import (
     CountryScope,
@@ -29,9 +28,10 @@ from warroom.services.snapshot_builder import build_snapshot
 
 collect_gdelt = importlib.import_module("warroom.collectors.global.gdelt").collect_gdelt
 
-FetchJson = Callable[[str], dict[str, object]]
+FetchJson = Callable[[str], object]
 PriceFetcher = Callable[[str], dict[str, object]]
 Clock = Callable[[], datetime]
+NEWS_CACHE_PATH = ".warroom/news/latest.json"
 
 
 class SnapshotPreparationService:
@@ -68,7 +68,7 @@ class SnapshotPreparationService:
                 "fallback_reason": "operator_selected_demo",
             }
 
-        evidence_items = self._collect_live_evidence()
+        evidence_items, source_health = self._collect_live_evidence()
         snapshot = build_snapshot(
             session_id,
             evidence_items,
@@ -90,119 +90,328 @@ class SnapshotPreparationService:
                 if not result.is_sufficient
             )
             fallback_reason = f"partial_live_coverage: {details}"
-        return snapshot, {
+        preparation_metadata = {
             "data_mode": data_mode.value,
             "collector_sources_used": sorted({item.source_family for item in evidence_items}),
             "fallback_reason": fallback_reason,
+            "source_health": source_health,
         }
+        snapshot = snapshot.model_copy(
+            update={
+                "metadata": {
+                    **snapshot.metadata,
+                    **preparation_metadata,
+                }
+            }
+        )
+        return snapshot, preparation_metadata
 
-    def _collect_live_evidence(self) -> list[Evidence]:
+    def _collect_live_evidence(self) -> tuple[list[Evidence], list[dict[str, Any]]]:
         fred_api_key = _optional_env("FRED_API_KEY")
         ecos_api_key = _optional_env("ECOS_API_KEY")
         kosis_api_key = _optional_env("KOSIS_API_KEY")
 
         evidence_items: list[Evidence] = []
         errors: list[str] = []
+        source_health: dict[str, dict[str, Any]] = {}
+
+        def record_result(
+            source_id: str,
+            *,
+            component_type: str,
+            status: str | None = None,
+            reason_code: str | None = None,
+            retryable: bool = False,
+            evidence_delta: int = 0,
+            missing_api_key: bool = False,
+        ) -> None:
+            current = source_health.setdefault(
+                source_id,
+                {
+                    "component_type": component_type,
+                    "component_id": source_id,
+                    "status": "healthy",
+                    "reason_code": None,
+                    "retryable": False,
+                    "checked_at": self.clock().isoformat(),
+                    "success_count": 0,
+                    "failure_count": 0,
+                    "evidence_count": 0,
+                },
+            )
+            current["checked_at"] = self.clock().isoformat()
+            current["evidence_count"] = int(current["evidence_count"]) + evidence_delta
+            if missing_api_key:
+                current["status"] = "disabled"
+                current["reason_code"] = "missing_api_key"
+                current["retryable"] = False
+                return
+            if status == "failure":
+                current["failure_count"] = int(current["failure_count"]) + 1
+                if current["success_count"]:
+                    current["status"] = "degraded"
+                else:
+                    current["status"] = "failed"
+                current["reason_code"] = reason_code
+                current["retryable"] = retryable
+            elif status == "success":
+                current["success_count"] = int(current["success_count"]) + 1
+                if current["status"] not in {"degraded", "provisional"}:
+                    current["status"] = "healthy"
+                    current["reason_code"] = None
+                    current["retryable"] = False
+
 
         # --- U.S. FRED macro series ---
+        if not fred_api_key:
+            record_result("fred", component_type="macro_source", missing_api_key=True)
         if fred_api_key:
             for key in FRED_SERIES_CATALOG:
                 try:
-                    evidence_items.append(
-                        fetch_fred_series(
-                            key,
-                            api_key=fred_api_key,
-                            fetch_json=self.fetch_json,
-                        )
+                    item = fetch_fred_series(
+                        key,
+                        api_key=fred_api_key,
+                        fetch_json=self.fetch_json,
+                    )
+                    evidence_items.append(item)
+                    record_result(
+                        "fred",
+                        component_type="macro_source",
+                        status="success",
+                        evidence_delta=1,
                     )
                 except Exception as exc:  # noqa: BLE001 - aggregate for operator visibility
                     errors.append(f"fred:{key}: {exc}")
+                    record_result(
+                        "fred",
+                        component_type="macro_source",
+                        status="failure",
+                        reason_code="collector_error",
+                        retryable=True,
+                    )
 
         # --- Korea ECOS macro series ---
+        if not ecos_api_key:
+            record_result("ecos", component_type="macro_source", missing_api_key=True)
         if ecos_api_key:
             for key in ECOS_SERIES_CATALOG:
                 try:
-                    evidence_items.append(
-                        fetch_ecos_series(
-                            key,
-                            api_key=ecos_api_key,
-                            fetch_json=self.fetch_json,
-                        )
+                    item = fetch_ecos_series(
+                        key,
+                        api_key=ecos_api_key,
+                        fetch_json=self.fetch_json,
+                    )
+                    evidence_items.append(item)
+                    record_result(
+                        "ecos",
+                        component_type="macro_source",
+                        status="success",
+                        evidence_delta=1,
                     )
                 except Exception as exc:  # noqa: BLE001
                     errors.append(f"ecos:{key}: {exc}")
+                    record_result(
+                        "ecos",
+                        component_type="macro_source",
+                        status="failure",
+                        reason_code="collector_error",
+                        retryable=True,
+                    )
 
         # --- Korea KOSIS macro series ---
+        if not kosis_api_key:
+            record_result("kosis", component_type="macro_source", missing_api_key=True)
         if kosis_api_key:
             for key in KOSIS_SERIES_CATALOG:
                 try:
-                    evidence_items.append(
-                        fetch_kosis_series(
-                            key,
-                            api_key=kosis_api_key,
-                            fetch_json=self.fetch_json,
-                        )
+                    item = fetch_kosis_series(
+                        key,
+                        api_key=kosis_api_key,
+                        fetch_json=self.fetch_json,
+                    )
+                    evidence_items.append(item)
+                    record_result(
+                        "kosis",
+                        component_type="macro_source",
+                        status="success",
+                        evidence_delta=1,
                     )
                 except Exception as exc:  # noqa: BLE001
                     errors.append(f"kosis:{key}: {exc}")
+                    record_result(
+                        "kosis",
+                        component_type="macro_source",
+                        status="failure",
+                        reason_code="collector_error",
+                        retryable=True,
+                    )
 
         # --- EU ECB macro series (free, no key) ---
         try:
             collect_ecb = importlib.import_module("warroom.collectors.eu.ecb").collect_ecb
-            evidence_items.extend(collect_ecb(fetch_json=self.fetch_json))
+            items = collect_ecb(fetch_json=self.fetch_json)
+            evidence_items.extend(items)
+            record_result(
+                "ecb",
+                component_type="macro_source",
+                status="success",
+                evidence_delta=len(items),
+            )
         except Exception as exc:  # noqa: BLE001
             errors.append(f"ecb: {exc}")
+            record_result(
+                "ecb",
+                component_type="macro_source",
+                status="failure",
+                reason_code="collector_error",
+                retryable=True,
+            )
 
         # --- JP/CN World Bank indicators (free, no key) ---
         try:
-            collect_worldbank = importlib.import_module("warroom.collectors.global.worldbank").collect_worldbank
-            evidence_items.extend(collect_worldbank(fetch_json=self.fetch_json))
+            collect_worldbank = importlib.import_module(
+                "warroom.collectors.global.worldbank"
+            ).collect_worldbank
+            items = collect_worldbank(fetch_json=self.fetch_json)
+            evidence_items.extend(items)
+            if items:
+                record_result(
+                    "worldbank",
+                    component_type="macro_source",
+                    status="success",
+                    evidence_delta=len(items),
+                )
+            else:
+                record_result(
+                    "worldbank",
+                    component_type="macro_source",
+                    status="failure",
+                    reason_code="no_data",
+                    retryable=False,
+                )
         except Exception as exc:  # noqa: BLE001
             errors.append(f"worldbank: {exc}")
+            record_result(
+                "worldbank",
+                component_type="macro_source",
+                status="failure",
+                reason_code="collector_error",
+                retryable=True,
+            )
 
         # --- Market proxy ETFs (expanded coverage) ---
         for symbol in ("SPY", "QQQ", "TLT", "EWY", "GLD", "USO", "EWJ", "FXI", "VGK", "EEM"):
             try:
-                evidence_items.append(
-                    fetch_market_proxy(
-                        symbol,
-                        price_fetcher=self.price_fetcher,
-                    )
+                item = fetch_market_proxy(
+                    symbol,
+                    price_fetcher=self.price_fetcher,
+                )
+                evidence_items.append(item)
+                record_result(
+                    "yfinance",
+                    component_type="macro_source",
+                    status="success",
+                    evidence_delta=1,
                 )
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"market:{symbol}: {exc}")
-
-        # --- GDELT news (expanded geopolitics/trade queries) ---
-        try:
-            evidence_items.extend(
-                collect_gdelt(
-                    [
-                        "Federal Reserve inflation rates",
-                        "Bank of Korea won exports semiconductors",
-                        "ECB European Central Bank interest rates",
-                        "China trade tariffs sanctions",
-                        "Japan Bank of Japan monetary policy",
-                        "geopolitical risk conflict sanctions",
-                    ],
-                    fetch_json=self.fetch_json,
+                record_result(
+                    "yfinance",
+                    component_type="macro_source",
+                    status="failure",
+                    reason_code="collector_error",
+                    retryable=True,
                 )
+
+        # --- GDELT news (BigQuery-first default, DOC API fallback) ---
+        gdelt_queries = [
+            "Federal Reserve inflation rates",
+            "Bank of Korea won exports semiconductors",
+            "ECB European Central Bank interest rates",
+            "China trade tariffs sanctions",
+            "Japan Bank of Japan monetary policy",
+            "geopolitical risk conflict sanctions",
+        ]
+        try:
+            items = collect_gdelt(
+                gdelt_queries,
+                fetch_json=self.fetch_json,
             )
+            evidence_items.extend(items)
+            gdelt_backend = next(
+                (
+                    str(item.metadata.get("gdelt_backend"))
+                    for item in items
+                    if isinstance(item.metadata.get("gdelt_backend"), str)
+                ),
+                "doc_api",
+            )
+            if items:
+                record_result(
+                    f"gdelt_{gdelt_backend}",
+                    component_type="news_source",
+                    status="success",
+                    evidence_delta=len(items),
+                )
+            else:
+                record_result(
+                    f"gdelt_{gdelt_backend}",
+                    component_type="news_source",
+                    status="failure",
+                    reason_code="no_data",
+                    retryable=False,
+                )
         except Exception as exc:  # noqa: BLE001
             errors.append(f"gdelt: {exc}")
+            record_result(
+                "gdelt_bigquery",
+                component_type="news_source",
+                status="failure",
+                reason_code="collector_error",
+                retryable=True,
+            )
 
         # --- RSS news headlines (free, no key) ---
         try:
-            collect_rss_news = importlib.import_module("warroom.collectors.global.rss_news").collect_rss_news
-            evidence_items.extend(collect_rss_news(fetch_text=_default_fetch_text))
+            collect_rss_news = importlib.import_module(
+                "warroom.collectors.global.rss_news"
+            ).collect_rss_news
+            items = collect_rss_news(fetch_text=_default_fetch_text)
+            evidence_items.extend(items)
+            if items:
+                record_result(
+                    "rss",
+                    component_type="news_source",
+                    status="success",
+                    evidence_delta=len(items),
+                )
+            else:
+                record_result(
+                    "rss",
+                    component_type="news_source",
+                    status="failure",
+                    reason_code="no_data",
+                    retryable=False,
+                )
         except Exception as exc:  # noqa: BLE001
             errors.append(f"rss: {exc}")
+            record_result(
+                "rss",
+                component_type="news_source",
+                status="failure",
+                reason_code="collector_error",
+                retryable=True,
+            )
 
         if not evidence_items:
             raise ValueError(
                 "Live collection produced no evidence. "
                 + "; ".join(errors[:5])
             )
-        return [_apply_live_annotations(item) for item in evidence_items]
+        return (
+            [_apply_live_annotations(item) for item in evidence_items],
+            list(source_health.values()),
+        )
 
 
 def _build_demo_snapshot(session_id: str) -> Snapshot:
@@ -352,13 +561,11 @@ def _apply_live_annotations(evidence: Evidence) -> Evidence:
     return evidence.model_copy(update={"spillover_channels": unique_channels})
 
 
-def _default_fetch_json(url: str) -> dict[str, object]:
+def _default_fetch_json(url: str) -> object:
     request = Request(url, headers={"User-Agent": "warroom-live-collector"})
     with urlopen(request, timeout=30) as response:  # noqa: S310
         payload = json.loads(response.read().decode("utf-8"))
-    if not isinstance(payload, dict):
-        raise ValueError("collector response was not a JSON object")
-    return cast(dict[str, object], payload)
+    return payload
 
 
 def _default_price_fetcher(symbol: str) -> dict[str, object]:
@@ -383,4 +590,4 @@ def _default_price_fetcher(symbol: str) -> dict[str, object]:
 def _default_fetch_text(url: str) -> str:
     request = Request(url, headers={"User-Agent": "warroom-rss-collector"})
     with urlopen(request, timeout=30) as response:  # noqa: S310
-        return response.read().decode("utf-8")
+        return cast(str, response.read().decode("utf-8"))

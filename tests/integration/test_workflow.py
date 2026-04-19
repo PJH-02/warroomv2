@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from typing import Any
 
 from warroom.graph.workflow import phase_sequence, run_committee_workflow
 from warroom.models.enums import (
@@ -194,10 +195,10 @@ def test_workflow_can_use_llm_for_regime_brief_openings_attacks_and_rebuttals() 
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             self.calls += 1
             if "Surviving claim ids:" in prompt:
                 return type(
@@ -391,10 +392,10 @@ def test_workflow_can_use_llm_through_risk_review() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             self.calls += 1
             if "Surviving claim ids:" in prompt:
                 return type(
@@ -586,10 +587,10 @@ def test_workflow_can_use_llm_through_arbiter() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             self.calls += 1
             if "Surviving claim ids:" in prompt:
                 return type(
@@ -781,10 +782,10 @@ def test_workflow_can_use_llm_through_pm_synthesis() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             self.calls += 1
             if "Surviving claim ids:" in prompt:
                 return type(
@@ -975,10 +976,10 @@ def test_workflow_defaults_to_one_analyst_llm_rollout() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             self.calls += 1
             return type(
                 "Resp",
@@ -1022,3 +1023,42 @@ def test_session_runner_returns_complete_session_bundle() -> None:
     assert result.house_view == result.state.house_view
     assert result.claim_survival
     assert result.debate_trace.messages[-1].phase is RuntimePhase.PM_SYNTHESIS
+
+
+def test_workflow_degrades_regime_brief_to_deterministic_fallback_on_llm_timeout() -> None:
+    class TimeoutLlmClient:
+        def generate_text(
+            self,
+            prompt: str,
+            *,
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = 'application/json',
+        ) -> object:
+            raise TimeoutError('The read operation timed out')
+
+    events: list[tuple[str, str, str]] = []
+
+    result = run_committee_workflow(
+        make_snapshot(),
+        attack_budget=1,
+        started_at=BASE_TIME,
+        debate_mode=DebateMode.LLM,
+        llm_client=TimeoutLlmClient(),
+        llm_rollout_stage='one_analyst',
+        progress_callback=lambda event_type, round_name, message: events.append(
+            (event_type, round_name, message)
+        ),
+    )
+
+    assert result.state.session is not None
+    assert result.state.session.status is SessionStatus.COMPLETED
+    assert result.state.regime_brief is not None
+    assert result.state.regime_brief.regime_label == 'cross-market macro transition'
+    metadata = result.state.session.metadata
+    assert metadata['llm_regime_brief_contract'] == 'deterministic_fallback_and_continue'
+    assert metadata['llm_degraded_stages'] == ['regime_brief']
+    failure = metadata['llm_stage_failures']['regime_brief']
+    assert failure['reason_code'] == 'timeout'
+    assert failure['retryable'] is True
+    assert any(event_type == 'regime_brief_degraded' for event_type, _, _ in events)

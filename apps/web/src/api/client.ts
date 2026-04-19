@@ -402,6 +402,9 @@ function ensureSnapshotSummary(value: unknown): SnapshotSummary {
   ensureArray(record.relationships, 'snapshotSummary.relationships')
   ensureRecord(record.freshness, 'snapshotSummary.freshness')
   ensureRecord(record.coverage, 'snapshotSummary.coverage')
+  if (record.source_health != null) {
+    ensureArray(record.source_health, 'snapshotSummary.source_health')
+  }
   ensureString(record.export_text, 'snapshotSummary.export_text')
   return record as unknown as SnapshotSummary
 }

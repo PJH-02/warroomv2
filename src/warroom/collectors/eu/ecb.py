@@ -49,16 +49,24 @@ def _parse_ecb_jsondata(payload: dict[str, object]) -> dict[str, str]:
         if not isinstance(series_map, dict) or not series_map:
             raise ValueError("ECB payload has no series")
         first_series = next(iter(series_map.values()))
+        if not isinstance(first_series, dict):
+            raise ValueError("ECB series entry was not an object")
         obs = first_series.get("observations", {})
         if not isinstance(obs, dict) or not obs:
             raise ValueError("ECB series has no observations")
         last_key = max(obs.keys(), key=int)
         value = str(obs[last_key][0])
         structure = payload.get("structure", {})
+        if not isinstance(structure, dict):
+            raise ValueError("ECB payload structure was not an object")
         dimensions = structure.get("dimensions", {})
+        if not isinstance(dimensions, dict):
+            raise ValueError("ECB payload dimensions were not an object")
         observations = dimensions.get("observation", [])
-        time_dim = [d for d in observations if d.get("id") == "TIME_PERIOD"]
-        if time_dim and time_dim[0].get("values"):
+        if not isinstance(observations, list):
+            raise ValueError("ECB observation dimensions were not a list")
+        time_dim = [d for d in observations if isinstance(d, dict) and d.get("id") == "TIME_PERIOD"]
+        if time_dim and isinstance(time_dim[0].get("values"), list):
             period = time_dim[0]["values"][int(last_key)]["id"]
         else:
             period = datetime.now(UTC).strftime("%Y-%m")

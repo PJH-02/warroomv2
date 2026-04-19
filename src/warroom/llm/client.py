@@ -26,6 +26,17 @@ class LLMResponse:
 class LLMClientError(RuntimeError):
     """Raised when the concrete model client cannot complete a request."""
 
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason_code: str = "unknown",
+        retryable: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.reason_code = reason_code
+        self.retryable = retryable
+
 
 class GenerativeLanguageClient:
     """Small concrete client for Z.AI-compatible chat completion calls."""
@@ -52,7 +63,11 @@ class GenerativeLanguageClient:
         response_mime_type: str = "application/json",
     ) -> LLMResponse:
         if not self.config.api_key:
-            raise LLMClientError("WARROOM_LLM_API_KEY or ZAI_API_KEY is required for LLM calls")
+            raise LLMClientError(
+                "WARROOM_LLM_API_KEY or ZAI_API_KEY is required for LLM calls",
+                reason_code="missing_api_key",
+                retryable=False,
+            )
 
         model = self.router.model_for_tier(tier)
         messages: list[dict[str, str]] = []
@@ -80,13 +95,46 @@ class GenerativeLanguageClient:
             raw_bytes = self._transport(request, self.config.timeout_seconds)
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
-            raise LLMClientError(f"LLM request failed with HTTP {exc.code}: {detail}") from exc
+            if exc.code in {401, 403}:
+                reason_code = "auth_failed"
+                retryable = False
+            elif exc.code == 429:
+                reason_code = "rate_limited"
+                retryable = True
+            elif exc.code >= 500:
+                reason_code = "upstream_failure"
+                retryable = True
+            else:
+                reason_code = "http_error"
+                retryable = False
+            raise LLMClientError(
+                f"LLM request failed with HTTP {exc.code}: {detail}",
+                reason_code=reason_code,
+                retryable=retryable,
+            ) from exc
         except OSError as exc:
-            raise LLMClientError(f"LLM request failed: {exc}") from exc
+            timed_out = isinstance(exc, TimeoutError) or "timed out" in str(exc).lower()
+            reason_code = "timeout" if timed_out else "network_error"
+            raise LLMClientError(
+                f"LLM request failed: {exc}",
+                reason_code=reason_code,
+                retryable=True,
+            ) from exc
 
-        raw = json.loads(raw_bytes.decode("utf-8"))
+        try:
+            raw = json.loads(raw_bytes.decode("utf-8"))
+        except json.JSONDecodeError as exc:
+            raise LLMClientError(
+                "LLM response was not valid JSON",
+                reason_code="response_shape",
+                retryable=False,
+            ) from exc
         if not isinstance(raw, dict):
-            raise LLMClientError("LLM response was not a JSON object")
+            raise LLMClientError(
+                "LLM response was not a JSON object",
+                reason_code="response_shape",
+                retryable=False,
+            )
         return LLMResponse(model=model, text=_extract_text(raw), raw=raw)
 
     def _endpoint(self) -> str:
@@ -101,17 +149,37 @@ class GenerativeLanguageClient:
 def _extract_text(payload: Mapping[str, Any]) -> str:
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
-        raise LLMClientError("LLM response did not contain choices")
+        raise LLMClientError(
+            "LLM response did not contain choices",
+            reason_code="response_shape",
+            retryable=False,
+        )
     first = choices[0]
     if not isinstance(first, Mapping):
-        raise LLMClientError("LLM choice was not an object")
+        raise LLMClientError(
+            "LLM choice was not an object",
+            reason_code="response_shape",
+            retryable=False,
+        )
     message = first.get("message")
     if not isinstance(message, Mapping):
-        raise LLMClientError("LLM choice did not contain message")
+        raise LLMClientError(
+            "LLM choice did not contain message",
+            reason_code="response_shape",
+            retryable=False,
+        )
     content = message.get("content")
     if not isinstance(content, str):
-        raise LLMClientError("LLM response content was not text")
+        raise LLMClientError(
+            "LLM response content was not text",
+            reason_code="response_shape",
+            retryable=False,
+        )
     text = content.strip()
     if not text:
-        raise LLMClientError("LLM response text was empty")
+        raise LLMClientError(
+            "LLM response text was empty",
+            reason_code="response_shape",
+            retryable=False,
+        )
     return text

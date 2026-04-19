@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from itertools import combinations
-from typing import Any
+from typing import Any, cast
 
 from warroom.models.enums import CountryScope, EvidenceCategory, PacketBucket, SpilloverChannel
 from warroom.models.evidence import Evidence
@@ -70,6 +70,7 @@ def summarize_snapshot(snapshot: Snapshot) -> dict[str, Any]:
         "relationships": relationships,
         "freshness": freshness,
         "coverage": coverage,
+        "source_health": list(snapshot.metadata.get("source_health", [])),
     }
     summary["export_text"] = _format_export_text_from_summary(summary)
     return summary
@@ -212,7 +213,9 @@ def _build_relationship_entries(evidence: list[Evidence]) -> list[dict[str, Any]
                     ),
                     "evidence_refs": evidence_refs,
                     "source_urls": source_urls,
-                    "coverage_status": _rollup_status([_source_status(item) for item in supporting_items]),
+                    "coverage_status": _rollup_status(
+                        [_source_status(item) for item in supporting_items]
+                    ),
                 }
             )
 
@@ -293,7 +296,9 @@ def _build_coverage(snapshot: Snapshot, countries: list[dict[str, Any]]) -> dict
         ],
         "packet_status": packet_status,
         "missing_countries": [
-            section["country_scope"] for section in countries if section["coverage_status"] == "missing"
+            section["country_scope"]
+            for section in countries
+            if section["coverage_status"] == "missing"
         ],
     }
 
@@ -335,6 +340,13 @@ def _format_export_text_from_summary(summary: dict[str, Any]) -> str:
             )
             for source_url in relationship["source_urls"][:3]:
                 lines.append(f"    Source: {source_url}")
+        lines.append("")
+
+    if summary.get("source_health"):
+        lines.append("## Source Health")
+        for item in summary["source_health"]:
+            suffix = f" ({item['reason_code']})" if item.get('reason_code') else ""
+            lines.append(f"  - {item['component_id']}: {item['status']}{suffix}")
         lines.append("")
 
     lines.append("## Coverage")
@@ -399,7 +411,7 @@ def _latest_observed_at(evidence: list[Evidence]) -> str | None:
     observed_values = [item.observed_at for item in evidence if item.observed_at is not None]
     if not observed_values:
         return None
-    return max(observed_values).isoformat()
+    return cast(str, max(observed_values).isoformat())
 
 
 def _sort_key(item: Evidence) -> tuple[float, datetime]:

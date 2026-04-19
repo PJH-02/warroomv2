@@ -21,7 +21,7 @@ def _values(enum_type: type[StrEnum]) -> set[str]:
 
 
 def test_country_and_evidence_enums_match_spec_contract() -> None:
-    assert _values(CountryScope) == {"us", "kr", "global"}
+    assert _values(CountryScope) == {"us", "kr", "eu", "jp", "cn", "global"}
     assert _values(EvidenceCategory) == {
         "macro_series",
         "official_release",
@@ -29,7 +29,14 @@ def test_country_and_evidence_enums_match_spec_contract() -> None:
         "x_post",
         "market_proxy",
     }
-    assert _values(PacketBucket) == {"US_PACKET", "KR_PACKET", "GLOBAL_SPILLOVER_PACKET"}
+    assert _values(PacketBucket) == {
+        "US_PACKET",
+        "KR_PACKET",
+        "EU_PACKET",
+        "JP_PACKET",
+        "CN_PACKET",
+        "GLOBAL_SPILLOVER_PACKET",
+    }
 
 
 def test_runtime_taxonomy_enums_match_spec_contract() -> None:
@@ -62,6 +69,8 @@ def test_runtime_taxonomy_enums_match_spec_contract() -> None:
         "risk_sentiment",
         "liquidity",
         "commodities",
+        "trade",
+        "geopolitics",
     }
 
 

@@ -264,6 +264,18 @@ export interface SnapshotCoverageReport {
   missing_countries: CountryScope[]
 }
 
+export interface SnapshotSourceHealth {
+  component_type: string
+  component_id: string
+  status: 'healthy' | 'degraded' | 'failed' | 'disabled' | 'provisional'
+  reason_code: string | null
+  retryable: boolean
+  checked_at: IsoDateTimeString
+  success_count: number
+  failure_count: number
+  evidence_count: number
+}
+
 export interface SnapshotSummary {
   generated_at: IsoDateTimeString
   snapshot_id: string
@@ -275,6 +287,7 @@ export interface SnapshotSummary {
   relationships: SnapshotRelationship[]
   freshness: SnapshotFreshnessReport
   coverage: SnapshotCoverageReport
+  source_health?: SnapshotSourceHealth[]
   export_text: string
 }
 

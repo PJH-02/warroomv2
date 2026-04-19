@@ -1,15 +1,22 @@
-"""Minimal GDELT DOC 2.0 collector with safe defaults."""
+"""GDELT collector with BigQuery-first default and DOC API fallback."""
 
 from __future__ import annotations
 
+import os
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from urllib.parse import urlencode
 
+import google.auth
+import requests  # type: ignore[import-untyped]
+from google.auth.transport.requests import Request as GoogleAuthRequest
+
 from warroom.models.enums import CountryScope, EvidenceCategory, PacketBucket, TranslationStatus
 from warroom.models.evidence import Evidence
 
-FetchJson = Callable[[str], dict[str, object]]
+FetchJson = Callable[[str], object]
+BigQueryQuery = Callable[[str], list[dict[str, str]]]
 SleepFn = Callable[[float], None]
 
 MAX_QUERY_FAMILIES = 6
@@ -18,6 +25,11 @@ SPACING_SECONDS = 2.0
 TIMEOUT_SECONDS = 30
 MAX_RETRIES = 3
 CACHE_TTL_HOURS = 6
+DEFAULT_GDELT_SOURCE = "bigquery"
+DEFAULT_BIGQUERY_INTERVAL_MINUTES = 15
+BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery.readonly"
+BIGQUERY_QUERY_URL = "https://bigquery.googleapis.com/bigquery/v2/projects/{project_id}/queries"
+GDG_TABLE = "`gdelt-bq.gdeltv2.gdg_partitioned`"
 
 
 def build_gdelt_query(query_family: str, *, country: str | None = None) -> str:
@@ -45,7 +57,9 @@ def gdelt_doc_url(query: str, *, article_cap: int = MAX_ARTICLES_PER_QUERY) -> s
     )
 
 
-def _articles_from_payload(payload: dict[str, object], *, article_cap: int) -> list[dict[str, str]]:
+def _articles_from_payload(payload: object, *, article_cap: int) -> list[dict[str, str]]:
+    if not isinstance(payload, dict):
+        return []
     articles = payload.get("articles")
     if not isinstance(articles, list):
         return []
@@ -58,6 +72,88 @@ def _articles_from_payload(payload: dict[str, object], *, article_cap: int) -> l
         seen_date = item.get("seendate")
         if isinstance(url, str) and isinstance(title, str) and isinstance(seen_date, str):
             normalized.append({"url": url, "title": title, "seendate": seen_date})
+    return normalized
+
+
+def _tokenize_query_family(query_family: str) -> list[str]:
+    tokens = re.findall(r"[a-z0-9]+", query_family.lower())
+    return [token for token in tokens if len(token) >= 4][:6]
+
+
+def build_gdelt_bigquery_sql(query_family: str, *, article_cap: int, interval_minutes: int) -> str:
+    tokens = _tokenize_query_family(query_family)
+    if not tokens:
+        raise ValueError("query_family must contain searchable tokens")
+    clauses = [
+        f"LOWER(page_title) LIKE '%{token}%' OR LOWER(page_url) LIKE '%{token}%'"
+        for token in tokens
+    ]
+    where_clause = " OR ".join(f"({clause})" for clause in clauses)
+    capped_articles = min(article_cap, MAX_ARTICLES_PER_QUERY)
+    return f"""
+SELECT
+  page_url AS url,
+  page_title AS title,
+  FORMAT_TIMESTAMP('%Y%m%dT%H%M%SZ', fetchdate_check) AS seendate
+FROM {GDG_TABLE}
+WHERE fetchdate_check >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL {interval_minutes} MINUTE)
+  AND status IN ('PAGE_TITLECHANGE', 'PAGE_TEXTCHANGE')
+  AND ({where_clause})
+QUALIFY ROW_NUMBER() OVER (PARTITION BY page_url ORDER BY fetchdate_check DESC) = 1
+ORDER BY fetchdate_check DESC
+LIMIT {capped_articles}
+""".strip()
+
+
+def _default_gdelt_bigquery_query(sql: str) -> list[dict[str, str]]:
+    credentials, project_id = google.auth.default(scopes=[BIGQUERY_SCOPE])
+    if not project_id:
+        project_id = (
+            os.getenv("WARROOM_GDELT_BIGQUERY_PROJECT_ID")
+            or os.getenv("GOOGLE_CLOUD_PROJECT")
+        )
+    if not project_id:
+        raise ValueError("BigQuery project id is required for GDELT BigQuery queries")
+    credentials.refresh(GoogleAuthRequest())  # type: ignore[no-untyped-call]
+    response = requests.post(
+        BIGQUERY_QUERY_URL.format(project_id=project_id),
+        headers={
+            "Authorization": f"Bearer {credentials.token}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "query": sql,
+            "useLegacySql": False,
+            "timeoutMs": TIMEOUT_SECONDS * 1000,
+            "maxResults": MAX_ARTICLES_PER_QUERY,
+        },
+        timeout=TIMEOUT_SECONDS,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    rows = payload.get("rows", [])
+    fields = [field.get("name") for field in payload.get("schema", {}).get("fields", [])]
+    normalized: list[dict[str, str]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        cols = row.get("f", [])
+        if not isinstance(cols, list):
+            continue
+        values = {}
+        for field_name, col in zip(fields, cols):
+            if isinstance(field_name, str) and isinstance(col, dict):
+                value = col.get("v")
+                if isinstance(value, str):
+                    values[field_name] = value
+        if {"url", "title", "seendate"} <= set(values):
+            normalized.append(
+                {
+                    "url": values["url"],
+                    "title": values["title"],
+                    "seendate": values["seendate"],
+                }
+            )
     return normalized
 
 
@@ -83,46 +179,107 @@ def fetch_gdelt_family(
             attempt += 1
 
 
+def fetch_gdelt_bigquery_family(
+    query_family: str,
+    *,
+    bigquery_query: BigQueryQuery | None = None,
+    article_cap: int = MAX_ARTICLES_PER_QUERY,
+    interval_minutes: int = DEFAULT_BIGQUERY_INTERVAL_MINUTES,
+    retries: int = MAX_RETRIES,
+    sleep: SleepFn | None = None,
+) -> list[dict[str, str]]:
+    sql = build_gdelt_bigquery_sql(
+        query_family,
+        article_cap=article_cap,
+        interval_minutes=interval_minutes,
+    )
+    query_fn = bigquery_query or _default_gdelt_bigquery_query
+    attempt = 0
+    while True:
+        try:
+            return query_fn(sql)
+        except Exception:
+            if attempt >= retries:
+                raise
+            if sleep is not None:
+                sleep(2**attempt)
+            attempt += 1
+
+
 def collect_gdelt(
     query_families: list[str],
     *,
     fetch_json: FetchJson,
     sleep: SleepFn | None = None,
     article_cap: int = MAX_ARTICLES_PER_QUERY,
+    bigquery_query: BigQueryQuery | None = None,
+    source: str | None = None,
+    interval_minutes: int = DEFAULT_BIGQUERY_INTERVAL_MINUTES,
 ) -> list[Evidence]:
     if len(query_families) > MAX_QUERY_FAMILIES:
         raise ValueError("GDELT query families exceed MVP maximum of 6")
 
+    selected_source = source or os.getenv("WARROOM_GDELT_SOURCE", DEFAULT_GDELT_SOURCE)
     evidence_items: list[Evidence] = []
     for index, query_family in enumerate(query_families):
         if index > 0 and sleep is not None:
             sleep(SPACING_SECONDS)
-        articles = fetch_gdelt_family(
-            query_family,
-            fetch_json=fetch_json,
-            sleep=sleep,
-            article_cap=article_cap,
-        )
+        backend = selected_source
+        try:
+            if selected_source == "bigquery":
+                articles = fetch_gdelt_bigquery_family(
+                    query_family,
+                    bigquery_query=bigquery_query,
+                    article_cap=article_cap,
+                    interval_minutes=interval_minutes,
+                    sleep=sleep,
+                )
+            else:
+                articles = fetch_gdelt_family(
+                    query_family,
+                    fetch_json=fetch_json,
+                    sleep=sleep,
+                    article_cap=article_cap,
+                )
+        except Exception:
+            if selected_source == "bigquery":
+                backend = "doc_api"
+                articles = fetch_gdelt_family(
+                    query_family,
+                    fetch_json=fetch_json,
+                    sleep=sleep,
+                    article_cap=article_cap,
+                )
+            else:
+                raise
+
         for article in articles:
             observed_at = datetime.strptime(article["seendate"], "%Y%m%dT%H%M%SZ").replace(
                 tzinfo=UTC
             )
             evidence_items.append(
                 Evidence(
-                    evidence_id=f"gdelt:{query_family}:{article['seendate']}:{len(evidence_items)}",
-                    provider="GDELT DOC 2.0",
+                    evidence_id=(
+                        f"gdelt:{backend}:{query_family}:{article['seendate']}:{len(evidence_items)}"
+                    ),
+                    provider=(
+                        "GDELT BigQuery" if backend == "bigquery" else "GDELT DOC 2.0"
+                    ),
                     source_family="gdelt",
                     category=EvidenceCategory.NEWS,
                     country_scope=CountryScope.GLOBAL,
                     title=article["title"],
-                    summary=f"GDELT article captured for {query_family}.",
+                    summary=f"GDELT article captured for {query_family} via {backend}.",
                     observed_at=observed_at,
                     source_url=article["url"],
                     packet_targets=[PacketBucket.GLOBAL_SPILLOVER],
                     translation_status=TranslationStatus.NOT_NEEDED,
                     source_quality_score=0.0,
                     importance_score=0.0,
-                    metadata={"query_family": query_family},
+                    metadata={
+                        "query_family": query_family,
+                        "gdelt_backend": backend,
+                    },
                 )
             )
     return evidence_items

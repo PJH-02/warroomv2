@@ -22,6 +22,8 @@ from warroom.agents.portfolio_manager import (
 from warroom.agents.rebuttal import build_rebuttals, build_rebuttals_with_llm
 from warroom.agents.risk_manager import build_risk_review, build_risk_review_with_llm
 from warroom.graph.state import CommitteeState
+from warroom.llm.client import LLMClientError
+from warroom.llm.structured_output import StructuredOutputError
 from warroom.models.enums import DebateMode, RuntimePhase, SessionStatus
 from warroom.models.session import ClaimSurvival, DebateTrace, HouseView, Session, Snapshot
 from warroom.services.claim_survival import derive_claim_survival
@@ -105,11 +107,50 @@ def run_committee_workflow(
     emit("session_started", "session", "Manual session run started.")
     emit("snapshot_built", "snapshot", "Frozen snapshot is available.")
 
-    regime_brief = (
-        build_regime_brief_with_llm(snapshot, llm_client)
-        if llm_enabled("regime_brief")
-        else build_regime_brief(snapshot)
-    )
+    regime_brief_failure: dict[str, object] | None = None
+    if llm_enabled("regime_brief"):
+        try:
+            regime_brief = build_regime_brief_with_llm(snapshot, llm_client)
+        except (LLMClientError, StructuredOutputError, ValueError, TimeoutError, OSError) as exc:
+            if isinstance(exc, TimeoutError) or "timed out" in str(exc).lower():
+                reason_code = "timeout"
+                retryable = True
+            else:
+                reason_code = getattr(exc, "reason_code", "regime_brief_failed")
+                retryable = bool(getattr(exc, "retryable", False))
+            regime_brief_failure = {
+                "stage": "regime_brief",
+                "reason_code": str(reason_code),
+                "retryable": retryable,
+                "message": str(exc),
+                "fallback": "deterministic_regime_brief",
+            }
+            regime_brief = build_regime_brief(snapshot)
+            session = session.model_copy(
+                update={
+                    "metadata": {
+                        **session.metadata,
+                        "llm_degraded_stages": [
+                            *list(session.metadata.get("llm_degraded_stages", [])),
+                            "regime_brief",
+                        ],
+                        "llm_stage_failures": {
+                            **dict(session.metadata.get("llm_stage_failures", {})),
+                            "regime_brief": regime_brief_failure,
+                        },
+                        "llm_regime_brief_contract": "deterministic_fallback_and_continue",
+                    }
+                }
+            )
+            state = state.replace("session", session)
+            state = state.append("errors", f"regime_brief degraded: {exc}")
+            emit(
+                "regime_brief_degraded",
+                "macro_pre_read",
+                f"Regime brief degraded to deterministic fallback ({reason_code}).",
+            )
+    else:
+        regime_brief = build_regime_brief(snapshot)
     state = state.replace("regime_brief", regime_brief)
     emit("regime_brief_completed", "macro_pre_read", "Regime brief completed.")
 

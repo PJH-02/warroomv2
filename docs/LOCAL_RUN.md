@@ -65,6 +65,8 @@ For `live + llm` mode you must provide your own values for:
 - `KOSIS_API_KEY`
 - `WARROOM_LLM_API_KEY` or `ZAI_API_KEY`
 
+Keep secret values plain: do not append inline comments to the same line as an API key in `.env` or shell exports.
+
 Optional frontend defaults:
 - `VITE_WARROOM_DATA_MODE=demo|live`
 - `VITE_WARROOM_DEBATE_MODE=deterministic|llm`

@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
+from _pytest.monkeypatch import MonkeyPatch
 from fastapi.testclient import TestClient
 
 from apps.api.main import create_app
@@ -11,13 +12,13 @@ from warroom.services.session_preparation import SnapshotPreparationService
 
 def test_prepare_live_route_uses_backend_snapshot_service(
     tmp_path: Path,
-    monkeypatch,
+    monkeypatch: MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("FRED_API_KEY", "fred-test")
     monkeypatch.setenv("ECOS_API_KEY", "ecos-test")
     monkeypatch.setenv("KOSIS_API_KEY", "kosis-test")
 
-    def fetch_json(url: str) -> dict[str, object]:
+    def fetch_json(url: str) -> object:
         if "stlouisfed.org" in url:
             return {"observations": [{"value": "1.0", "date": "2026-04-09"}]}
         if "ecos.bok.or.kr" in url:
@@ -74,6 +75,11 @@ def test_prepare_live_route_uses_backend_snapshot_service(
     payload = prepare_response.json()
     assert payload["session"]["snapshot_id"] == "session-live:snapshot"
     assert payload["session"]["metadata"]["data_mode"] == "live"
+    assert isinstance(payload["session"]["metadata"]["source_health"], list)
+    assert any(
+        item["component_id"] == "fred"
+        for item in payload["session"]["metadata"]["source_health"]
+    )
     assert set(payload["session"]["metadata"]["collector_sources_used"]) >= {
         "fred",
         "ecos",

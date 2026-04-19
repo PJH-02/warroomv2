@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from warroom.models.session import Snapshot
 
@@ -48,7 +48,7 @@ def build_snapshot_payload(
 ) -> dict[str, Any]:
     """Create the JSON payload written to history/latest files."""
 
-    payload = snapshot.model_dump(mode="json")
+    payload = cast(dict[str, Any], snapshot.model_dump(mode="json"))
     payload["_collected_at"] = (collected_at or datetime.now(UTC)).isoformat()
     if preparation_metadata:
         payload["_preparation_metadata"] = preparation_metadata
@@ -81,4 +81,4 @@ def persist_snapshot(
 def read_snapshot_payload(path: Path) -> dict[str, Any]:
     """Read one persisted snapshot JSON payload."""
 
-    return json.loads(path.read_text(encoding="utf-8"))
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))

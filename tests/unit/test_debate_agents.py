@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from typing import Any
 
 from warroom.agents.arbiter import build_verdicts, build_verdicts_with_llm
 from warroom.agents.attack import build_attacks, build_attacks_with_llm
@@ -162,10 +163,10 @@ def test_regime_brief_can_be_generated_via_llm_with_snapshot_refs() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             self.calls.append((prompt, system_instruction))
             return type(
                 "Resp",
@@ -212,10 +213,10 @@ def test_opening_claims_can_be_generated_via_llm_for_one_manager() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             return type(
                 "Resp",
                 (),
@@ -326,10 +327,10 @@ def test_attacks_can_be_generated_via_llm() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             return type(
                 "Resp",
                 (),
@@ -373,10 +374,10 @@ def test_rebuttals_can_be_generated_via_llm() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             return type(
                 "Resp",
                 (),
@@ -417,10 +418,10 @@ def test_risk_review_can_be_generated_via_llm() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             return type(
                 "Resp",
                 (),
@@ -464,10 +465,10 @@ def test_verdicts_can_be_generated_via_llm() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             refs_line = next(
                 line for line in prompt.splitlines() if line.startswith("Claim evidence refs: ")
             )
@@ -517,10 +518,10 @@ def test_house_view_can_be_generated_via_llm() -> None:
             self,
             prompt: str,
             *,
-            tier,
-            system_instruction=None,
-            response_mime_type="application/json",
-        ):
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
             return type(
                 "Resp",
                 (),

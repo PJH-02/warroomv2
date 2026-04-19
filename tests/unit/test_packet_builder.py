@@ -176,6 +176,7 @@ def test_packet_sufficiency_passes_when_minimum_coverage_is_present() -> None:
         "snapshot-1",
         evidence_items,
         generated_at=datetime(2026, 4, 9, tzinfo=UTC),
+        fail_on_insufficient=False,
     )
 
     assert sufficiency[PacketBucket.US].is_sufficient is True

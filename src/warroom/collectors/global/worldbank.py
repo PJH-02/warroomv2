@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from warroom.models.enums import CountryScope, EvidenceCategory, PacketBucket, TranslationStatus
 from warroom.models.evidence import Evidence
 
-FetchJson = Callable[[str], dict[str, object]]
+FetchJson = Callable[[str], object]
 
 WORLDBANK_INDICATORS: list[dict[str, str | list[str]]] = [
     {
@@ -69,7 +69,7 @@ def worldbank_url(indicator: str, country_code: str) -> str:
     )
 
 
-def _parse_worldbank_response(payload: dict[str, object]) -> dict[str, str]:
+def _parse_worldbank_response(payload: object) -> dict[str, str]:
     """Parse the World Bank API v2 JSON response."""
     if isinstance(payload, list) and len(payload) >= 2:
         records = payload[1]
@@ -119,7 +119,11 @@ def fetch_worldbank_indicator(
         translation_status=TranslationStatus.NOT_NEEDED,
         source_quality_score=0.0,
         importance_score=0.0,
-        metadata={"indicator": indicator, "country_code": country_code, "observed_value": parsed["value"]},
+        metadata={
+            "indicator": indicator,
+            "country_code": country_code,
+            "observed_value": parsed["value"],
+        },
     )
 
 

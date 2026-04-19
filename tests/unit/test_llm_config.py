@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from email.message import Message
+from urllib.error import HTTPError
 from urllib.request import Request
 
 import pytest
@@ -124,3 +126,53 @@ def test_client_requires_api_key() -> None:
 
     with pytest.raises(LLMClientError, match="API_KEY"):
         client.generate_text("prompt")
+
+
+def test_client_classifies_auth_failure_as_non_retryable() -> None:
+    def transport(_request: Request, _timeout: float) -> bytes:
+        raise HTTPError(
+            url='https://llm.example/v1/chat/completions',
+            code=401,
+            msg='Unauthorized',
+            hdrs=Message(),
+            fp=None,
+        )
+
+    client = GenerativeLanguageClient(
+        ModelRouter(
+            ModelRouterConfig(
+                low_cost_model='cheap',
+                synthesis_model='smart',
+                api_key='key-1',
+            )
+        ),
+        transport=transport,
+    )
+
+    with pytest.raises(LLMClientError) as excinfo:
+        client.generate_text('prompt')
+
+    assert excinfo.value.reason_code == 'auth_failed'
+    assert excinfo.value.retryable is False
+
+
+def test_client_classifies_timeout_as_retryable() -> None:
+    def transport(_request: Request, _timeout: float) -> bytes:
+        raise TimeoutError('The read operation timed out')
+
+    client = GenerativeLanguageClient(
+        ModelRouter(
+            ModelRouterConfig(
+                low_cost_model='cheap',
+                synthesis_model='smart',
+                api_key='key-1',
+            )
+        ),
+        transport=transport,
+    )
+
+    with pytest.raises(LLMClientError) as excinfo:
+        client.generate_text('prompt')
+
+    assert excinfo.value.reason_code == 'timeout'
+    assert excinfo.value.retryable is True
