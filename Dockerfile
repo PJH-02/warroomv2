@@ -2,14 +2,14 @@
 
 FROM node:22-bookworm-slim AS web-build
 ARG VITE_API_BASE_URL=
-ARG VITE_WARROOM_DATA_MODE=demo
-ARG VITE_WARROOM_DEBATE_MODE=deterministic
+ARG VITE_WARROOM_DATA_MODE=live
+ARG VITE_WARROOM_DEBATE_MODE=llm
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL \
     VITE_WARROOM_DATA_MODE=$VITE_WARROOM_DATA_MODE \
     VITE_WARROOM_DEBATE_MODE=$VITE_WARROOM_DEBATE_MODE
 WORKDIR /app/apps/web
 COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
-RUN corepack enable && pnpm install --frozen-lockfile
+RUN corepack enable && pnpm install --no-frozen-lockfile
 COPY apps/web/index.html apps/web/tsconfig.json ./
 COPY apps/web/src ./src
 RUN pnpm typecheck && pnpm build

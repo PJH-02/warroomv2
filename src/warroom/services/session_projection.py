@@ -37,32 +37,73 @@ class SessionProjectionBundle(NamedTuple):
 COUNTRY_METADATA = {
     CountryScope.US.value: ("United States", "North America", 38.0, -97.0),
     CountryScope.KR.value: ("South Korea", "East Asia", 36.2, 127.8),
+    CountryScope.EU.value: ("Eurozone", "Europe", 50.1, 9.3),
+    CountryScope.JP.value: ("Japan", "East Asia", 36.2, 139.7),
+    CountryScope.CN.value: ("China", "East Asia", 35.9, 104.2),
 }
 
-CHANNEL_DIRECTIONS = {
-    SpilloverChannel.RATES.value: (CountryScope.US.value, CountryScope.KR.value, "rates"),
-    SpilloverChannel.USD.value: (CountryScope.US.value, CountryScope.KR.value, "currency"),
-    SpilloverChannel.LIQUIDITY.value: (
-        CountryScope.US.value,
-        CountryScope.KR.value,
-        "liquidity",
-    ),
-    SpilloverChannel.RISK_SENTIMENT.value: (
-        CountryScope.US.value,
-        CountryScope.KR.value,
-        "risk sentiment",
-    ),
-    SpilloverChannel.EXPORTS.value: (CountryScope.KR.value, CountryScope.US.value, "exports"),
-    SpilloverChannel.SEMICONDUCTORS.value: (
-        CountryScope.KR.value,
-        CountryScope.US.value,
-        "semiconductors",
-    ),
-    SpilloverChannel.COMMODITIES.value: (
-        CountryScope.US.value,
-        CountryScope.KR.value,
-        "commodities",
-    ),
+_ALL_COUNTRY_SCOPES = {
+    CountryScope.US,
+    CountryScope.KR,
+    CountryScope.EU,
+    CountryScope.JP,
+    CountryScope.CN,
+}
+
+# Multi-directional channel mapping: each channel can produce arcs
+# between multiple country pairs. The list covers the primary directions.
+CHANNEL_DIRECTIONS: dict[str, list[tuple[str, str, str]]] = {
+    SpilloverChannel.RATES.value: [
+        (CountryScope.US.value, CountryScope.KR.value, "rates"),
+        (CountryScope.US.value, CountryScope.EU.value, "rates"),
+        (CountryScope.US.value, CountryScope.JP.value, "rates"),
+        (CountryScope.US.value, CountryScope.CN.value, "rates"),
+    ],
+    SpilloverChannel.USD.value: [
+        (CountryScope.US.value, CountryScope.KR.value, "currency"),
+        (CountryScope.US.value, CountryScope.EU.value, "currency"),
+        (CountryScope.US.value, CountryScope.JP.value, "currency"),
+        (CountryScope.US.value, CountryScope.CN.value, "currency"),
+    ],
+    SpilloverChannel.LIQUIDITY.value: [
+        (CountryScope.US.value, CountryScope.KR.value, "liquidity"),
+        (CountryScope.US.value, CountryScope.EU.value, "liquidity"),
+        (CountryScope.US.value, CountryScope.JP.value, "liquidity"),
+    ],
+    SpilloverChannel.RISK_SENTIMENT.value: [
+        (CountryScope.US.value, CountryScope.KR.value, "risk sentiment"),
+        (CountryScope.US.value, CountryScope.EU.value, "risk sentiment"),
+        (CountryScope.US.value, CountryScope.JP.value, "risk sentiment"),
+        (CountryScope.US.value, CountryScope.CN.value, "risk sentiment"),
+    ],
+    SpilloverChannel.EXPORTS.value: [
+        (CountryScope.KR.value, CountryScope.US.value, "exports"),
+        (CountryScope.CN.value, CountryScope.US.value, "exports"),
+        (CountryScope.EU.value, CountryScope.US.value, "exports"),
+        (CountryScope.JP.value, CountryScope.US.value, "exports"),
+        (CountryScope.KR.value, CountryScope.CN.value, "exports"),
+    ],
+    SpilloverChannel.SEMICONDUCTORS.value: [
+        (CountryScope.KR.value, CountryScope.US.value, "semiconductors"),
+        (CountryScope.KR.value, CountryScope.CN.value, "semiconductors"),
+        (CountryScope.JP.value, CountryScope.US.value, "semiconductors"),
+    ],
+    SpilloverChannel.COMMODITIES.value: [
+        (CountryScope.US.value, CountryScope.KR.value, "commodities"),
+        (CountryScope.US.value, CountryScope.CN.value, "commodities"),
+        (CountryScope.US.value, CountryScope.EU.value, "commodities"),
+    ],
+    SpilloverChannel.TRADE.value: [
+        (CountryScope.US.value, CountryScope.CN.value, "trade"),
+        (CountryScope.US.value, CountryScope.EU.value, "trade"),
+        (CountryScope.KR.value, CountryScope.CN.value, "trade"),
+        (CountryScope.KR.value, CountryScope.JP.value, "trade"),
+    ],
+    SpilloverChannel.GEOPOLITICS.value: [
+        (CountryScope.US.value, CountryScope.CN.value, "geopolitics"),
+        (CountryScope.KR.value, CountryScope.JP.value, "geopolitics"),
+        (CountryScope.US.value, CountryScope.KR.value, "geopolitics"),
+    ],
 }
 
 
@@ -128,16 +169,16 @@ def derive_house_report(
     )[:6]
     changed_aspects = [item.aspect for item in delta if item.changed]
     final_call_parts = [
-        f"{len(surviving_claims)} surviving claim(s) anchor the house stance",
-        f"{len(consequence_trace.items)} consequence path(s) trace the final call",
+        f"The house stance is supported by {len(surviving_claims)} key analytical claims.",
+        f"The final call was traced through {len(consequence_trace.items)} consequence paths.",
     ]
     if changed_aspects:
-        final_call_parts.append("delta shifted in " + ", ".join(changed_aspects))
+        final_call_parts.append("Views shifted historically in: " + ", ".join(changed_aspects))
     if snapshot.packet_sufficiency:
         packet_count = sum(
             1 for result in snapshot.packet_sufficiency.values() if result.is_sufficient
         )
-        final_call_parts.append(f"{packet_count} trusted packet(s) cleared sufficiency checks")
+        final_call_parts.append(f"{packet_count} verified packet(s) cleared sufficiency checks")
 
     summary = " ".join(
         [
@@ -169,7 +210,7 @@ def derive_debate_consequence_trace(
     verdict_by_claim = {item.claim_id: item for item in state.verdicts}
     items: list[DebateConsequenceItem] = []
 
-    for claim in state.claims:
+    for idx, claim in enumerate(state.claims):
         survival = survival_by_id.get(claim.claim_id)
         verdict = verdict_by_claim.get(claim.claim_id)
         message_ids = [
@@ -188,12 +229,12 @@ def derive_debate_consequence_trace(
         status = "survived" if survival is not None and survival.surviving else "fell out"
         items.append(
             DebateConsequenceItem(
-                id=f"consequence:{claim.claim_id}",
+                id=f"path-{idx+1}",
                 type="claim_shift" if final_action != "keep" else "claim_support",
                 label=_format_claim_label(claim),
                 summary=(
-                    f"{status} with action {final_action}; "
-                    f"verdict={verdict.verdict.value if verdict is not None else 'none'}."
+                    f"Claim {status} with action '{final_action}'. "
+                    f"Arbiter verdict: {verdict.verdict.value if verdict is not None else 'none'}."
                 ),
                 message_ids=message_ids,
                 claim_ids=[claim.claim_id],
@@ -228,7 +269,7 @@ def derive_geo_relationships(
 ) -> GeoRelationships:
     evidence_by_country: dict[str, list[Evidence]] = defaultdict(list)
     for item in snapshot.evidence_items:
-        if item.country_scope in {CountryScope.US, CountryScope.KR}:
+        if item.country_scope in _ALL_COUNTRY_SCOPES:
             evidence_by_country[item.country_scope.value].append(item)
 
     consequence_by_country: dict[str, list[DebateConsequenceItem]] = defaultdict(list)
@@ -272,34 +313,34 @@ def derive_geo_relationships(
     arc_accumulator: dict[tuple[str, str, str], dict[str, Any]] = {}
     for item in snapshot.evidence_items:
         for channel in item.spillover_channels:
-            direction = CHANNEL_DIRECTIONS.get(channel.value)
-            if direction is None:
+            directions = CHANNEL_DIRECTIONS.get(channel.value)
+            if directions is None:
                 continue
-            source, target, relation_type = direction
-            key = (source, target, relation_type)
-            bucket = arc_accumulator.setdefault(
-                key,
-                {
-                    "intensity": 0.0,
-                    "evidence_refs": [],
-                    "message_ids": set(),
-                    "channels": set(),
-                },
-            )
-            bucket["intensity"] = float(bucket["intensity"]) + item.importance_score
-            cast_refs = bucket["evidence_refs"]
-            if isinstance(cast_refs, list):
-                cast_refs.append(item.evidence_id)
-            cast_messages = bucket["message_ids"]
-            if isinstance(cast_messages, set):
-                cast_messages.update(
-                    message.id
-                    for message in debate_trace.messages
-                    if item.evidence_id in message.evidence_refs
+            for source, target, relation_type in directions:
+                key = (source, target, relation_type)
+                bucket = arc_accumulator.setdefault(
+                    key,
+                    {
+                        "intensity": 0.0,
+                        "evidence_refs": [],
+                        "message_ids": set(),
+                        "channels": set(),
+                    },
                 )
-            cast_channels = bucket["channels"]
-            if isinstance(cast_channels, set):
-                cast_channels.add(channel.value)
+                bucket["intensity"] = float(bucket["intensity"]) + item.importance_score
+                cast_refs = bucket["evidence_refs"]
+                if isinstance(cast_refs, list):
+                    cast_refs.append(item.evidence_id)
+                cast_messages = bucket["message_ids"]
+                if isinstance(cast_messages, set):
+                    cast_messages.update(
+                        message.id
+                        for message in debate_trace.messages
+                        if item.evidence_id in message.evidence_refs
+                    )
+                cast_channels = bucket["channels"]
+                if isinstance(cast_channels, set):
+                    cast_channels.add(channel.value)
 
     arcs: list[GeoArc] = []
     for (source, target, relation_type), payload in sorted(arc_accumulator.items()):
@@ -356,14 +397,14 @@ def derive_coverage_summary(snapshot: Snapshot) -> CoverageSummary:
     }
     missing_regions = [
         _packet_label(bucket)
-        for bucket in (PacketBucket.US, PacketBucket.KR, PacketBucket.GLOBAL_SPILLOVER)
+        for bucket in PacketBucket
         if bucket.value not in packet_status or not packet_status[bucket.value]
     ]
     countries_covered = sorted(
         {
             item.country_scope.value
             for item in snapshot.evidence_items
-            if item.country_scope in {CountryScope.US, CountryScope.KR, CountryScope.GLOBAL}
+            if item.country_scope in (_ALL_COUNTRY_SCOPES | {CountryScope.GLOBAL})
         }
     )
     return CoverageSummary(
@@ -417,9 +458,12 @@ def _packet_label(bucket: PacketBucket) -> str:
     labels = {
         PacketBucket.US: "United States",
         PacketBucket.KR: "South Korea",
+        PacketBucket.EU: "Eurozone",
+        PacketBucket.JP: "Japan",
+        PacketBucket.CN: "China",
         PacketBucket.GLOBAL_SPILLOVER: "Global spillover",
     }
-    return labels[bucket]
+    return labels.get(bucket, bucket.value)
 
 
 def _format_claim_label(claim: Claim) -> str:

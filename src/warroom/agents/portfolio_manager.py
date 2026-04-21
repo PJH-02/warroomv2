@@ -58,12 +58,12 @@ def build_house_view(
         and verdict_by_claim[claim.claim_id].verdict
         in {VerdictOutcome.ACCEPTED, VerdictOutcome.WEAKENED}
     ]
-    us_claims = [claim.claim_id for claim in surviving if claim.country_scope is CountryScope.US]
-    kr_claims = [claim.claim_id for claim in surviving if claim.country_scope is CountryScope.KR]
+    us_claims = [claim.thesis for claim in surviving if claim.country_scope is CountryScope.US]
+    kr_claims = [claim.thesis for claim in surviving if claim.country_scope is CountryScope.KR]
     return HouseView(
         session_id=session_id,
-        us_view="U.S. base case uses surviving claims: " + ", ".join(us_claims or ["none"]),
-        kr_view="Korea base case uses surviving claims: " + ", ".join(kr_claims or ["none"]),
+        us_view="U.S. base case anchors on: " + (" ".join(us_claims) if us_claims else "No dominant U.S. macro signals."),
+        kr_view="Korea base case anchors on: " + (" ".join(kr_claims) if kr_claims else "No dominant Korea macro signals."),
         spillover_interpretation=regime_brief.spillover_summary,
         dissent=[
             *challenger_notes,

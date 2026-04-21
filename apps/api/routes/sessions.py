@@ -34,7 +34,7 @@ class CreateSessionRequest(BaseModel):
     session_id: str | None = Field(default=None, min_length=1)
     metadata: dict[str, Any] = Field(default_factory=dict)
     data_mode: DataMode = DataMode.DEMO
-    debate_mode: DebateMode = DebateMode.DETERMINISTIC
+    debate_mode: DebateMode = DebateMode.LLM
 
 
 class RunSessionRequest(BaseModel):
@@ -52,7 +52,7 @@ class PrepareSessionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     data_mode: DataMode = DataMode.DEMO
-    debate_mode: DebateMode = DebateMode.DETERMINISTIC
+    debate_mode: DebateMode = DebateMode.LLM
 
 
 class PrepareSessionResponse(BaseModel):

@@ -1,16 +1,26 @@
 services:
   web:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_WARROOM_DATA_MODE: ${VITE_WARROOM_DATA_MODE:-live}
+        VITE_WARROOM_DEBATE_MODE: ${VITE_WARROOM_DEBATE_MODE:-llm}
     ports:
       - "8000:8000"
     env_file: .env
     volumes:
       - ./.warroom:/app/.warroom
+      - ${APPDATA}/gcloud:/root/.config/gcloud:ro
 
   collector:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_WARROOM_DATA_MODE: ${VITE_WARROOM_DATA_MODE:-live}
+        VITE_WARROOM_DEBATE_MODE: ${VITE_WARROOM_DEBATE_MODE:-llm}
     command: python -m warroom.scheduler.cron_collector
     env_file: .env
     volumes:
       - ./.warroom:/app/.warroom
+      - ${APPDATA}/gcloud:/root/.config/gcloud:ro
     restart: unless-stopped

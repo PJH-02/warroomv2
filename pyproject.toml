@@ -12,6 +12,8 @@ dependencies = [
   "pydantic>=2.11,<3",
   "uvicorn>=0.35,<1",
   "PyYAML>=6,<7",
+  "google-auth>=2.0,<3",
+  "requests>=2.20,<3",
 ]
 
 [tool.setuptools]

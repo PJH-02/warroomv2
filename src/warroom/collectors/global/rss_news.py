@@ -14,22 +14,40 @@ FetchText = Callable[[str], str]
 
 RSS_FEEDS: list[dict[str, str | list[str]]] = [
     {
-        "name": "reuters_world",
-        "url": "https://feeds.reuters.com/reuters/worldNews",
+        "name": "bbc_world",
+        "url": "http://feeds.bbci.co.uk/news/world/rss.xml",
         "country_scope": "global",
         "packet_targets": ["GLOBAL_SPILLOVER_PACKET"],
     },
     {
-        "name": "reuters_business",
-        "url": "https://feeds.reuters.com/reuters/businessNews",
-        "country_scope": "global",
+        "name": "yahoo_finance",
+        "url": "https://finance.yahoo.com/news/rssindex",
+        "country_scope": "us",
         "packet_targets": ["US_PACKET", "GLOBAL_SPILLOVER_PACKET"],
     },
     {
-        "name": "boj_releases",
-        "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
-        "country_scope": "jp",
-        "packet_targets": ["JP_PACKET", "GLOBAL_SPILLOVER_PACKET"],
+        "name": "aljazeera_global",
+        "url": "https://www.aljazeera.com/xml/rss/all.xml",
+        "country_scope": "global",
+        "packet_targets": ["GLOBAL_SPILLOVER_PACKET"],
+    },
+    {
+        "name": "yonhap_korea",
+        "url": "https://en.yna.co.kr/RSS/news.xml",
+        "country_scope": "kr",
+        "packet_targets": ["KR_PACKET", "GLOBAL_SPILLOVER_PACKET"],
+    },
+    {
+        "name": "nyt_world",
+        "url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+        "country_scope": "global",
+        "packet_targets": ["GLOBAL_SPILLOVER_PACKET"],
+    },
+    {
+        "name": "wsj_world",
+        "url": "https://feeds.a.dj.com/rss/RSSWorldNews.xml",
+        "country_scope": "global",
+        "packet_targets": ["GLOBAL_SPILLOVER_PACKET"],
     },
 ]
 

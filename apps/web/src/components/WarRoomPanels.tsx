@@ -266,10 +266,10 @@ export function ConsequenceTracePanel({
                 className={item.id === selectedConsequenceId ? 'turn-card selected' : 'turn-card'}
                 onClick={() => {
                   onSelectConsequence(item.id)
-                  if (item.message_ids[0]) {
+                  if (item.message_ids && item.message_ids.length > 0) {
                     onSelectMessage(item.message_ids[0])
                   }
-                  if (item.affected_countries[0]) {
+                  if (item.affected_countries && item.affected_countries.length > 0) {
                     onSelectCountry(item.affected_countries[0])
                   }
                 }}

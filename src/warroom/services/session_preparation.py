@@ -545,6 +545,8 @@ def _optional_env(name: str) -> str | None:
 def _apply_live_annotations(evidence: Evidence) -> Evidence:
     semantic_key = evidence.semantic_key
     spillover_channels = list(evidence.spillover_channels)
+
+    # --- Macro series enrichment (by semantic_key) ---
     if semantic_key in {"us.policy_rate_effective", "us.ust_2y_yield", "us.ust_10y_yield"}:
         spillover_channels.append(SpilloverChannel.RATES)
     if semantic_key in {"us.broad_dollar_index", "kr.usdkrw_spot"}:
@@ -555,10 +557,48 @@ def _apply_live_annotations(evidence: Evidence) -> Evidence:
         spillover_channels.extend([SpilloverChannel.EXPORTS, SpilloverChannel.SEMICONDUCTORS])
     if semantic_key in {"us.vix", "us.real_10y_yield"}:
         spillover_channels.append(SpilloverChannel.RISK_SENTIMENT)
+
+    # --- News enrichment (by title keywords) ---
+    if evidence.category in {EvidenceCategory.NEWS, EvidenceCategory.X_POST}:
+        title_lower = evidence.title.lower()
+        spillover_channels.extend(_infer_channels_from_title(title_lower))
+
     unique_channels = list(dict.fromkeys(spillover_channels))
     if unique_channels == list(evidence.spillover_channels):
         return evidence
     return evidence.model_copy(update={"spillover_channels": unique_channels})
+
+
+# Keyword → channel mapping for news title analysis.
+_NEWS_CHANNEL_KEYWORDS: list[tuple[list[str], SpilloverChannel]] = [
+    (["rate", "fed", "interest", "yield", "treasury", "bond", "boj", "ecb", "pboc",
+      "monetary policy", "central bank", "basis point"], SpilloverChannel.RATES),
+    (["dollar", "currency", "forex", "fx", "won", "yen", "yuan", "euro",
+      "exchange rate", "usd"], SpilloverChannel.USD),
+    (["export", "import", "trade", "tariff", "customs", "surplus", "deficit",
+      "trade war", "trade deal", "wto"], SpilloverChannel.TRADE),
+    (["semiconductor", "chip", "memory", "samsung", "tsmc", "hynix", "nvidia",
+      "wafer", "foundry", "ai chip"], SpilloverChannel.SEMICONDUCTORS),
+    (["oil", "commodity", "crude", "gold", "metal", "wheat", "lng", "natural gas",
+      "copper", "iron ore", "opec"], SpilloverChannel.COMMODITIES),
+    (["risk", "volatility", "vix", "recession", "crash", "crisis", "panic",
+      "fear", "uncertainty", "contagion", "selloff", "downturn"], SpilloverChannel.RISK_SENTIMENT),
+    (["liquidity", "quantitative", "balance sheet", "repo", "funding",
+      "credit", "lending", "money supply", "m2"], SpilloverChannel.LIQUIDITY),
+    (["sanction", "geopolit", "conflict", "war", "military", "tension",
+      "nuclear", "missile", "diplomacy", "alliance"], SpilloverChannel.GEOPOLITICS),
+    (["export", "trade balance", "current account", "shipping",
+      "supply chain", "logistics"], SpilloverChannel.EXPORTS),
+]
+
+
+def _infer_channels_from_title(title_lower: str) -> list[SpilloverChannel]:
+    """Scan a lowered news title for keywords and return matching spillover channels."""
+    channels: list[SpilloverChannel] = []
+    for keywords, channel in _NEWS_CHANNEL_KEYWORDS:
+        if any(kw in title_lower for kw in keywords):
+            channels.append(channel)
+    return channels
 
 
 def _default_fetch_json(url: str) -> object:
