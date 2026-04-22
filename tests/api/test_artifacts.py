@@ -18,7 +18,17 @@ def test_artifact_routes_fetch_drilldown_bundle_and_named_artifacts(tmp_path: Pa
     assert bundle['debate_trace']['messages'][-1]['phase'] == 'pm_synthesis'
     assert bundle['claim_survival']
     assert 'spillover' in bundle['house_view']['spillover_interpretation'].lower()
-    assert bundle['house_report']['title'] == 'House View First Report'
+    assert bundle['house_report']['title'] == '하우스 최종 콜'
+    final_call_brief = bundle['house_report']['final_call_brief']
+    assert final_call_brief['macro_summary']
+    assert final_call_brief['geopolitical_summary']
+    assert final_call_brief['debate_summary']
+    assert final_call_brief['analyst_runs']
+    provenance = final_call_brief['provenance']
+    assert provenance['generation_mode'] == 'deterministic_projection'
+    assert provenance['source_message_ids']
+    assert provenance['source_claim_ids']
+    assert '매크로 요약' in final_call_brief['final_call']
     assert bundle['debate_consequence_trace']['items']
     assert bundle['geo_relationships']['nodes']
     assert bundle['coverage']['packet_status']['US_PACKET'] is True

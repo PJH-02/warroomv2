@@ -36,7 +36,7 @@ function classifyApiErrorGuidance(error: WarRoomApiError): string {
   }
 
   if (message.includes('api_key') || message.includes('required for debate_mode=llm')) {
-    return 'Set WARROOM_LLM_API_KEY or ZAI_API_KEY before running live + llm mode.'
+    return 'Set WARROOM_LLM_API_KEY, ZAI_API_KEY, or NVDA_LLM_API_KEY before running live + llm mode.'
   }
 
   if (message.includes('timed out') || message.includes('timeout')) {

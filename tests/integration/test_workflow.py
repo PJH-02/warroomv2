@@ -190,6 +190,8 @@ def test_workflow_can_use_llm_for_regime_brief_openings_attacks_and_rebuttals() 
     class FakeLlmClient:
         def __init__(self) -> None:
             self.calls = 0
+            self.pm_prompt = ''
+            self.pm_prompt = ''
 
         def generate_text(
             self,
@@ -201,6 +203,7 @@ def test_workflow_can_use_llm_for_regime_brief_openings_attacks_and_rebuttals() 
         ) -> object:
             self.calls += 1
             if "Surviving claim ids:" in prompt:
+                self.pm_prompt = prompt
                 return type(
                     "Resp",
                     (),
@@ -398,6 +401,7 @@ def test_workflow_can_use_llm_through_risk_review() -> None:
         ) -> object:
             self.calls += 1
             if "Surviving claim ids:" in prompt:
+                self.pm_prompt = prompt
                 return type(
                     "Resp",
                     (),
@@ -960,14 +964,216 @@ def test_workflow_can_use_llm_through_pm_synthesis() -> None:
         started_at=BASE_TIME,
         debate_mode=DebateMode.LLM,
         llm_client=client,
-        llm_rollout_stage="full",
     )
 
     assert client.calls > 6
     assert result.state.house_view is not None
+    assert "Surviving claim details:" in client.pm_prompt
+    assert "thesis: LLM claim 1" in client.pm_prompt
+    assert "us-rates: U.S. rates evidence" in client.pm_prompt
+    assert "Risk review:" in client.pm_prompt
     assert result.state.house_view.us_view == "LLM U.S. view"
 
-def test_workflow_defaults_to_one_analyst_llm_rollout() -> None:
+
+def test_pm_synthesis_prompt_includes_surviving_claim_substance_not_only_ids() -> None:
+    class CapturingLlmClient:
+        def __init__(self) -> None:
+            self.pm_synthesis_prompt = ""
+
+        def generate_text(
+            self,
+            prompt: str,
+            *,
+            tier: Any,
+            system_instruction: str | None = None,
+            response_mime_type: str = "application/json",
+        ) -> object:
+            if "Return JSON only for the HouseView schema" in prompt:
+                self.pm_synthesis_prompt = prompt
+                return type(
+                    "Resp",
+                    (),
+                    {
+                        "text": json.dumps(
+                            {
+                                "session_id": "session-1",
+                                "us_view": "LLM PM view cites the rates repricing thesis.",
+                                "kr_view": "LLM PM view cites the KRW export-margin thesis.",
+                                "spillover_interpretation": "Rates and USD evidence connect the claims.",
+                                "dissent": ["Preserve challenger dissent."],
+                            }
+                        )
+                    },
+                )()
+            if "Claim evidence refs: " in prompt:
+                refs_line = next(
+                    line for line in prompt.splitlines() if line.startswith("Claim evidence refs: ")
+                )
+                refs = [
+                    part.strip()
+                    for part in refs_line.split(": ", 1)[1].split(",")
+                    if part.strip()
+                ]
+                return type(
+                    "Resp",
+                    (),
+                    {
+                        "text": json.dumps(
+                            {
+                                "verdicts": [
+                                    {
+                                        "verdict_id": "placeholder",
+                                        "claim_id": "session-1:us_equity_manager:claim-1",
+                                        "verdict": "accepted",
+                                        "rationale": "Rates repricing thesis remains supported.",
+                                        "evidence_ids": refs[:1],
+                                    }
+                                ]
+                            }
+                        )
+                    },
+                )()
+            if "RiskReview" in prompt:
+                return type(
+                    "Resp",
+                    (),
+                    {
+                        "text": json.dumps(
+                            {
+                                "review_id": "placeholder",
+                                "session_id": "session-1",
+                                "top_portfolio_risks": ["USD shock"],
+                                "top_breakpoints": ["Treasury repricing accelerates"],
+                                "top_correlation_shocks": ["Equity/rates correlation flips"],
+                                "top_liquidity_or_funding_risks": ["KRW funding basis widens"],
+                                "top_policy_surprise_risks": ["Fed reprices terminal rate"],
+                                "guardrail_notes": ["Use frozen evidence only."],
+                            }
+                        )
+                    },
+                )()
+            if "RebuttalList" in prompt:
+                return type(
+                    "Resp",
+                    (),
+                    {
+                        "text": json.dumps(
+                            {
+                                "rebuttals": [
+                                    {
+                                        "rebuttal_id": "placeholder",
+                                        "target_claim_id": "session-1:us_equity_manager:claim-1",
+                                        "rebuttal_text": "USD evidence narrows but does not erase the thesis.",
+                                        "evidence_ids": ["us-rates", "us-dollar"],
+                                        "revised_confidence": 0.6,
+                                        "resulting_action": "narrow_scope",
+                                        "child_claim_ids": [],
+                                    }
+                                ]
+                            }
+                        )
+                    },
+                )()
+            if "AttackList" in prompt:
+                return type(
+                    "Resp",
+                    (),
+                    {
+                        "text": json.dumps(
+                            {
+                                "attacks": [
+                                    {
+                                        "attack_id": "placeholder",
+                                        "attacker_manager_id": "us_growth_tech_manager",
+                                        "target_claim_id": "session-1:us_equity_manager:claim-1",
+                                        "attack_type": "evidence_challenge",
+                                        "attack_text": "Dollar evidence could undermine rates thesis sizing.",
+                                        "evidence_ids": ["us-rates", "us-dollar"],
+                                        "severity": 0.6,
+                                    }
+                                ]
+                            }
+                        )
+                    },
+                )()
+            if "ClaimList" in prompt:
+                return type(
+                    "Resp",
+                    (),
+                    {
+                        "text": json.dumps(
+                            {
+                                "claims": [
+                                    {
+                                        "claim_id": "placeholder-1",
+                                        "session_id": "session-1",
+                                        "manager_id": "us_equity_manager",
+                                        "country_scope": "us",
+                                        "asset_scope": "us_equities",
+                                        "thesis": "Treasury repricing supports quality growth leadership",
+                                        "stance": "bullish",
+                                        "confidence": 0.7,
+                                        "support_evidence_ids": ["us-rates", "us-dollar"],
+                                        "expected_counterarguments": ["USD shock could tighten conditions"],
+                                        "required_packets_present": True,
+                                        "us_spillover_reasoning": None,
+                                    },
+                                    {
+                                        "claim_id": "placeholder-2",
+                                        "session_id": "session-1",
+                                        "manager_id": "korea_rates_fx_manager",
+                                        "country_scope": "kr",
+                                        "asset_scope": "kr_fx",
+                                        "thesis": "Korea export margins are vulnerable to KRW dollar spillover",
+                                        "stance": "bearish",
+                                        "confidence": 0.65,
+                                        "support_evidence_ids": ["kr-fx", "spillover-usd"],
+                                        "expected_counterarguments": ["Exports may offset FX drag"],
+                                        "required_packets_present": True,
+                                        "us_spillover_reasoning": "USD pressure transmits into KRW funding.",
+                                    },
+                                ]
+                            }
+                        )
+                    },
+                )()
+            return type(
+                "Resp",
+                (),
+                {
+                    "text": json.dumps(
+                        {
+                            "brief_id": "session-1:regime-brief",
+                            "session_id": "session-1",
+                            "summary": "Regime brief names rates, exports, and USD evidence.",
+                            "regime_label": "cross-market macro transition",
+                            "key_drivers": ["U.S. rates evidence", "Korea exports evidence"],
+                            "evidence_ids": ["us-rates", "kr-exports"],
+                            "spillover_summary": "Rates and USD spill into Korea FX.",
+                        }
+                    )
+                },
+            )()
+
+    client = CapturingLlmClient()
+    run_committee_workflow(
+        make_snapshot(),
+        attack_budget=1,
+        started_at=BASE_TIME,
+        debate_mode=DebateMode.LLM,
+        llm_client=client,
+        llm_rollout_stage="full",
+    )
+
+    prompt = client.pm_synthesis_prompt
+    assert "Surviving claim ids:" in prompt
+    assert "Treasury repricing supports quality growth leadership" in prompt
+    assert "Korea export margins are vulnerable to KRW dollar spillover" in prompt
+    assert "us-rates" in prompt
+    assert "spillover-usd" in prompt
+    assert "USD shock could tighten conditions" in prompt
+
+def test_workflow_explicit_one_analyst_llm_rollout_limits_llm_to_regime_brief() -> None:
     class FakeLlmClient:
         def __init__(self) -> None:
             self.calls = 0
@@ -1006,6 +1212,7 @@ def test_workflow_defaults_to_one_analyst_llm_rollout() -> None:
         started_at=BASE_TIME,
         debate_mode=DebateMode.LLM,
         llm_client=client,
+        llm_rollout_stage="one_analyst",
     )
 
     assert client.calls == 1

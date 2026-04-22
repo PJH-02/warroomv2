@@ -7,6 +7,8 @@ from _pytest.monkeypatch import MonkeyPatch
 from fastapi.testclient import TestClient
 
 from apps.api.main import create_app
+from warroom.llm.client import GenerativeLanguageClient
+from warroom.llm.model_router import ModelRouter, ModelRouterConfig
 from warroom.services.session_preparation import SnapshotPreparationService
 
 
@@ -121,7 +123,10 @@ def test_prepare_live_route_fails_clearly_when_required_keys_are_missing(tmp_pat
     assert prepare_response.status_code == 400
     payload = prepare_response.json()
     assert payload["detail"]["error_code"] == "session_prepare_failed"
-    assert "WARROOM_LLM_API_KEY or ZAI_API_KEY is required" in payload["detail"]["message"]
+    assert (
+        "WARROOM_LLM_API_KEY, ZAI_API_KEY, or NVDA_LLM_API_KEY is required"
+        in payload["detail"]["message"]
+    )
 
 
 def test_prepare_live_llm_route_fails_clearly_when_llm_key_is_missing(tmp_path: Path) -> None:
@@ -147,4 +152,40 @@ def test_prepare_live_llm_route_fails_clearly_when_llm_key_is_missing(tmp_path: 
     assert prepare_response.status_code == 400
     payload = prepare_response.json()
     assert payload["detail"]["error_code"] == "session_prepare_failed"
-    assert "WARROOM_LLM_API_KEY or ZAI_API_KEY is required" in payload["detail"]["message"]
+    assert (
+        "WARROOM_LLM_API_KEY, ZAI_API_KEY, or NVDA_LLM_API_KEY is required"
+        in payload["detail"]["message"]
+    )
+
+
+def test_prepare_llm_route_accepts_nvidia_only_llm_key(tmp_path: Path) -> None:
+    llm_client = GenerativeLanguageClient(
+        ModelRouter(
+            ModelRouterConfig(
+                api_key=None,
+                nvda_api_key="nvidia-key",
+                nvda_base_url="https://integrate.api.nvidia.com/v1",
+            )
+        )
+    )
+    client = TestClient(
+        create_app(
+            database_path=tmp_path / "metadata.sqlite3",
+            artifact_root=tmp_path / "artifacts",
+            snapshot_preparation_service=SnapshotPreparationService(),
+            llm_client=llm_client,
+        )
+    )
+    create_response = client.post(
+        "/api/sessions",
+        json={"room_id": "room-a", "session_id": "session-nvda-llm"},
+    )
+    assert create_response.status_code == 201
+
+    prepare_response = client.post(
+        "/api/sessions/session-nvda-llm/prepare",
+        json={"data_mode": "demo", "debate_mode": "llm"},
+    )
+
+    assert prepare_response.status_code == 200
+    assert prepare_response.json()["session"]["metadata"]["debate_mode"] == "llm"

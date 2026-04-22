@@ -111,7 +111,7 @@ button:disabled {
   font-size: 1.35rem;
 }
 
-.session-card {
+.run-card {
   display: grid;
   gap: 0.75rem;
   padding: 1rem;
@@ -120,7 +120,7 @@ button:disabled {
   background: rgba(8, 17, 31, 0.78);
 }
 
-.session-card dl {
+.run-card dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
@@ -660,7 +660,7 @@ dd {
     padding: 1rem;
   }
 
-  .session-card dl,
+  .run-card dl,
   .report-grid {
     grid-template-columns: 1fr;
   }
@@ -949,4 +949,924 @@ dd {
   background: rgba(8, 17, 31, 0.52);
   padding: 1rem;
   overflow: hidden;
+}
+
+.warroom-tabs-shell,
+.tab-stack,
+.map-stack,
+.final-call-layout {
+  display: grid;
+  gap: 1rem;
+}
+
+.warroom-tab-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.4rem;
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  border-radius: 999px;
+  background: rgba(8, 17, 31, 0.66);
+}
+
+.warroom-tab {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.72rem 1rem;
+  color: #cbd5e1;
+  background: transparent;
+  font-weight: 800;
+}
+
+.warroom-tab.active {
+  color: #06111f;
+  background: linear-gradient(135deg, #7dd3fc, #a5b4fc);
+}
+
+.evidence-card-grid,
+.country-analyst-grid {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.legend-item,
+.evidence-card,
+.country-analyst-card,
+.legend-item {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.relationship-economy_trade,
+.relationship-alliance_cooperation {
+  border-color: rgba(34, 197, 94, 0.34);
+  color: #bbf7d0;
+}
+
+.relationship-tension_conflict,
+.relationship-hostility_war {
+  border-color: rgba(248, 113, 113, 0.38);
+  color: #fecaca;
+}
+
+.relationship-competition {
+  border-color: rgba(251, 191, 36, 0.4);
+  color: #fde68a;
+}
+
+.evidence-card {
+  display: grid;
+  gap: 0.35rem;
+  color: #dbeafe;
+  text-decoration: none;
+}
+
+.evidence-card:hover {
+  border-color: rgba(125, 211, 252, 0.55);
+}
+
+.evidence-card-meta {
+  color: #93c5fd;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.country-analyst-card.degraded {
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.final-call-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.final-call-layout article {
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 18px;
+  background: rgba(8, 17, 31, 0.52);
+  padding: 1rem;
+}
+
+.final-call-card > p:first-of-type {
+  font-size: 1.05rem;
+  color: #e0f2fe;
+}
+
+.final-call-heading {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: start;
+  gap: 1rem;
+}
+
+.final-call-card-header,
+.analyst-run-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.final-call-mode {
+  max-width: 100%;
+  text-transform: none;
+}
+
+.final-call-mode.compact {
+  font-size: 0.68rem;
+}
+
+.final-call-mode-ai {
+  border-color: rgba(34, 197, 94, 0.38);
+  color: #bbf7d0;
+  background: rgba(20, 83, 45, 0.22);
+}
+
+.final-call-mode-deterministic {
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+  background: rgba(120, 53, 15, 0.24);
+}
+
+.final-call-mode-degraded {
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.26);
+}
+
+.final-call-mode-unknown {
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
+  background: rgba(100, 116, 139, 0.16);
+}
+
+.source-note,
+.fallback-note,
+.final-call-secondary-copy {
+  margin: 0.65rem 0 0;
+  color: #94a3b8;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.fallback-note,
+.summary-source-fallback .fallback-note {
+  color: #fde68a;
+}
+
+.summary-source-fallback {
+  border-color: rgba(251, 191, 36, 0.32) !important;
+}
+
+.final-call-secondary-copy {
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  padding-top: 0.65rem;
+}
+
+.analyst-run-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.analyst-run-card {
+  display: grid;
+  gap: 0.65rem;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.36);
+  padding: 0.9rem;
+}
+
+.analyst-run-card p {
+  margin: 0;
+  color: #dbeafe;
+  line-height: 1.5;
+}
+
+.provenance-mini-grid,
+.stage-entry-list dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.provenance-mini-grid > div,
+.stage-entry-list dl > div {
+  min-width: 0;
+}
+
+.provenance-stack {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.85rem;
+}
+
+.inline-ref-row {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.inline-ref-row > span,
+.stage-entry-list h4,
+.fallback-note-list h4 {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stage-entry-list {
+  display: grid;
+  gap: 0.5rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  padding-top: 0.75rem;
+}
+
+.fallback-note-list {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  border-radius: 14px;
+  background: rgba(120, 53, 15, 0.12);
+  padding: 0.75rem;
+}
+
+.map-stack {
+  min-width: 0;
+}
+
+.metadata-panel .collapsible-header {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0;
+}
+
+.analyst-process-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .final-call-layout,
+  .analyst-process-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.relationship-globe-3d .deck-globe-shell {
+  position: relative;
+  min-height: 520px;
+  overflow: hidden;
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.18), transparent 26rem),
+    radial-gradient(circle at 50% 60%, rgba(15, 23, 42, 0.8), transparent 34rem),
+    linear-gradient(180deg, #020617, #0f172a 56%, #020617);
+}
+
+.relationship-globe-3d .deck-globe-shell > div:first-child,
+.relationship-globe-3d canvas {
+  border-radius: 24px;
+}
+
+.deck-globe-atmosphere {
+  pointer-events: none;
+  position: absolute;
+  inset: 7% 13%;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.18);
+  box-shadow:
+    inset 0 0 80px rgba(14, 165, 233, 0.12),
+    0 0 80px rgba(56, 189, 248, 0.12);
+}
+
+.globe-hover-card {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  max-width: 360px;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 18px;
+  background: rgba(2, 6, 23, 0.86);
+  padding: 1rem;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.38);
+}
+
+.reference-style-globe {
+  padding: 0;
+  border-radius: 18px;
+  background: #050505;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.reference-map-header {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 10px 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 8, 8, 0.96);
+}
+
+.reference-map-header h2 {
+  margin: 2px 0 0;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.reference-map-stats {
+  display: flex;
+  gap: 0.4rem;
+  color: #9ca3af;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.reference-map-stats span {
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.snapshot-globe-section {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.snapshot-globe-sidebar {
+  grid-template-columns: minmax(0, 0.75fr) minmax(260px, 0.85fr) minmax(320px, 1fr);
+  align-items: start;
+}
+
+.relationship-globe-3d .reference-globe-wrap {
+  min-height: clamp(740px, 78vh, 980px);
+  border: 0;
+  border-radius: 0 0 18px 18px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(55, 75, 115, 0.24), transparent 34%),
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.88) 72%),
+    #020203;
+}
+
+.reference-globe-wrap canvas {
+  filter: saturate(1.1) contrast(1.08);
+}
+
+.reference-reference-legend {
+  position: absolute;
+  bottom: 14px;
+  left: 12px;
+  z-index: 5;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(8, 8, 8, 0.88);
+  padding: 8px 11px;
+  backdrop-filter: blur(8px);
+}
+
+.reference-reference-legend .leg-title {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #8f8f8f;
+  margin-bottom: 6px;
+}
+
+.reference-reference-legend .leg-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: #a9a9a9;
+  margin-bottom: 3px;
+}
+
+.reference-reference-legend .leg-line {
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.rel-line-alliance_cooperation {
+  background: rgba(56, 190, 255, 0.72);
+}
+
+.rel-line-hostility_war {
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 60, 80, 0.9) 0,
+    rgba(255, 60, 80, 0.9) 4px,
+    transparent 4px,
+    transparent 7px
+  );
+}
+
+.rel-line-tension_conflict {
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 160, 40, 0.9) 0,
+    rgba(255, 160, 40, 0.9) 8px,
+    transparent 8px,
+    transparent 12px
+  );
+}
+
+.rel-line-economy_trade {
+  background: rgba(67, 232, 151, 0.87);
+}
+
+.rel-line-competition {
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(192, 132, 252, 0.9) 0,
+    rgba(192, 132, 252, 0.9) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+}
+
+.reference-globe-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reference-globe-controls .globe-btn {
+  width: 29px;
+  height: 29px;
+  background: rgba(8, 8, 8, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  color: #aaa;
+  font-size: 13px;
+  transition: all 0.15s;
+  backdrop-filter: blur(6px);
+}
+
+.reference-globe-controls .globe-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.conn-popup-card {
+  width: 330px;
+  right: 52px;
+  bottom: 14px;
+  border-radius: 12px;
+  background: rgba(8, 8, 8, 0.98);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e8e8e8;
+}
+
+.cp-header-lite {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.cp-type {
+  font-size: 8px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #030303;
+}
+
+.cp-type.alliance_cooperation { background: rgba(56, 190, 255, 0.88); }
+.cp-type.hostility_war { background: rgba(255, 60, 80, 0.9); color: #fff; }
+.cp-type.tension_conflict { background: rgba(255, 160, 40, 0.9); }
+.cp-type.economy_trade { background: rgba(67, 232, 151, 0.9); }
+.cp-type.competition { background: rgba(192, 132, 252, 0.9); }
+
+.cp-key-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+@media (max-width: 900px) {
+  .relationship-globe-3d .reference-globe-wrap {
+    min-height: 620px;
+  }
+
+  .snapshot-globe-sidebar {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Compact hero so the map is the primary surface. */
+.hero-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 330px);
+  padding: 0.95rem 1rem;
+}
+
+.hero-panel h1 {
+  font-size: clamp(1.55rem, 3.2vw, 2.65rem);
+}
+
+.hero-copy {
+  margin-top: 0.45rem;
+  font-size: 0.9rem;
+}
+
+/* Reference-style map tab: globe fixed left, cards/issues fixed right. */
+.snapshot-globe-section {
+  grid-template-columns: minmax(680px, 1fr) minmax(310px, 390px);
+  gap: 0;
+  align-items: stretch;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  background: rgba(5, 5, 5, 0.94);
+  overflow: hidden;
+}
+
+.snapshot-globe-section .map-stack {
+  gap: 0;
+}
+
+.reference-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: 690px;
+  min-height: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 8, 8, 0.88);
+  overflow: hidden;
+}
+
+
+.reference-style-globe {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.map-side-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.map-side-tab {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #aaa;
+  padding: 7px 8px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.map-side-tab.active {
+  color: #f5f5f5;
+  border-color: rgba(67, 232, 151, 0.38);
+  background: rgba(67, 232, 151, 0.1);
+}
+
+.reference-country-card-list,
+.reference-issue-digest {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+  scrollbar-width: thin;
+}
+
+.reference-country-card-list {
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  max-height: 308px;
+}
+
+.reference-country-card {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  gap: 7px;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  background: rgba(14, 14, 14, 0.78);
+  padding: 7px 8px;
+}
+
+.reference-country-card.active {
+  border-color: rgba(67, 232, 151, 0.34);
+  background: rgba(67, 232, 151, 0.07);
+}
+
+.reference-country-card strong {
+  display: block;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #f2f2f2;
+}
+
+.reference-country-card span:last-child {
+  display: block;
+  margin-top: 2px;
+  font-size: 8.5px;
+  color: #9ca3af;
+}
+
+.country-layer-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.layer-geopolitics { color: #ff7043; background: #ff7043; }
+.layer-resources { color: #43e897; background: #43e897; }
+.layer-industry { color: #e8e8e8; background: #e8e8e8; }
+.layer-risk { color: #ff4b6e; background: #ff4b6e; }
+
+.reference-issue-digest {
+  max-height: 308px;
+  align-content: start;
+}
+
+.reference-issue-digest h3 {
+  margin: 2px 0 6px;
+  color: #e8e8e8;
+  font-size: 11px;
+}
+
+.issue-digest-item {
+  display: grid;
+  gap: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  background: rgba(14, 14, 14, 0.72);
+  padding: 7px 8px;
+  color: #e8e8e8;
+  text-decoration: none;
+  margin-bottom: 5px;
+}
+
+.issue-digest-item strong {
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.issue-digest-item span {
+  font-size: 8.5px;
+  color: #aaa;
+}
+
+.issue-digest-item.muted {
+  color: #cbd5e1;
+}
+
+.issue-export-details {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 7px;
+  font-size: 10px;
+  color: #aaa;
+}
+
+.issue-export-details pre {
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 9px;
+  color: #9ca3af;
+}
+
+@media (max-width: 1180px) {
+  .snapshot-globe-section {
+    grid-template-columns: 1fr;
+  }
+
+  .reference-side-panel {
+    max-height: none;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .reference-country-card-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .relationship-globe-3d .reference-globe-wrap {
+    min-height: 520px;
+    height: 60vh;
+  }
+
+  .reference-country-card-list {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+
+/* Final map compactness/readability overrides */
+.reference-side-panel > .status-bar {
+  margin: 5px 8px 0;
+  padding: 0.28rem 0.48rem;
+  gap: 0.28rem;
+  font-size: 0.62rem;
+  border-radius: 9px;
+}
+
+.reference-side-panel .status-bar-label {
+  font-size: 0.55rem;
+}
+
+.reference-side-panel .metric-pill {
+  padding: 0.16rem 0.38rem;
+  font-size: 0.58rem;
+}
+
+.map-side-tabs {
+  padding: 10px 10px 8px;
+  gap: 7px;
+}
+
+.map-side-tab {
+  padding: 10px 10px;
+  font-size: 12px;
+}
+
+.reference-country-card-list {
+  max-height: 430px;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+}
+
+.reference-country-card {
+  min-height: 48px;
+  padding: 9px 9px;
+}
+
+.reference-country-card strong {
+  font-size: 12.5px;
+}
+
+.reference-country-card span:last-child {
+  font-size: 9.5px;
+}
+
+.reference-issue-digest {
+  max-height: 430px;
+  padding: 10px;
+  gap: 8px;
+}
+
+.issue-digest-item {
+  padding: 9px 10px;
+}
+
+.issue-digest-item strong {
+  font-size: 12px;
+}
+
+.issue-digest-item span {
+  font-size: 9.5px;
+}
+
+.relationship-globe-3d .reference-globe-wrap {
+  min-height: 630px;
+  height: min(66vh, 700px);
+}
+
+.reference-globe-wrap canvas {
+  filter: saturate(1.22) contrast(1.18) brightness(1.08);
+}
+
+.deck-globe-atmosphere {
+  inset: 3.5% 6.5%;
+  border-color: rgba(125, 211, 252, 0.26);
+  box-shadow:
+    inset 0 0 90px rgba(14, 165, 233, 0.15),
+    0 0 110px rgba(56, 189, 248, 0.16);
+}
+
+
+/* Correct prior regression: status bar must stay tiny. */
+.reference-side-panel > .status-bar {
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: 30px;
+  margin: 3px 8px 0 !important;
+  padding: 0.14rem 0.34rem !important;
+  gap: 0.18rem !important;
+  border-radius: 7px !important;
+  font-size: 0.54rem !important;
+  line-height: 1.05 !important;
+  overflow: hidden;
+}
+
+.reference-side-panel > .status-bar .status-bar-label {
+  font-size: 0.48rem !important;
+}
+
+.reference-side-panel > .status-bar .metric-pill {
+  padding: 0.08rem 0.24rem !important;
+  font-size: 0.5rem !important;
+}
+
+.reference-side-panel > .status-bar .status-bar-divider {
+  height: 0.8em;
+}
+
+.reference-side-panel .map-side-tabs {
+  padding-top: 12px !important;
+}
+
+.reference-side-panel .reference-country-card-list,
+.reference-side-panel .reference-issue-digest {
+  max-height: 500px !important;
+}
+
+/* D3/SVG reference globe implementation */
+.d3-reference-globe-wrap {
+  position: relative;
+  min-height: 630px;
+  height: min(66vh, 700px);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(55, 75, 115, 0.2), transparent 34%),
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.88) 72%),
+    #020203;
+  cursor: grab;
+}
+
+.d3-reference-globe-wrap:active {
+  cursor: grabbing;
+}
+
+.reference-globe-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.reference-graticule {
+  fill: none;
+  stroke: rgba(120, 150, 200, 0.09);
+  stroke-width: 0.45px;
+}
+
+.reference-land {
+  fill: #1e2535;
+  stroke: rgba(190, 210, 240, 0.62);
+  stroke-width: 0.55px;
+}
+
+.reference-country-label {
+  fill: rgba(245, 248, 255, 0.95);
+  font-family: -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  paint-order: stroke fill;
+  pointer-events: none;
+  stroke: #000;
+  stroke-linejoin: round;
+  stroke-width: 3px;
+}
+
+.reference-country-label.active {
+  fill: #fff;
+  font-size: 13px;
+  stroke-width: 3.5px;
+}
+
+.reference-country-marker circle {
+  filter: drop-shadow(0 0 4px currentColor);
+}
+
+.reference-conn-hit {
+  cursor: pointer;
+}
+
+.reference-conn-line {
+  filter: drop-shadow(0 0 3px rgba(255,255,255,0.12));
 }

@@ -73,6 +73,12 @@ def create_app(
     index_path = frontend_root / "index.html"
     if assets_root.is_dir():
         app.mount("/assets", StaticFiles(directory=assets_root), name="frontend-assets")
+    world_geojson_path = frontend_root / "world-countries.geojson"
+    if world_geojson_path.is_file():
+        @app.get("/world-countries.geojson")
+        def frontend_world_countries() -> FileResponse:
+            return FileResponse(world_geojson_path, media_type="application/geo+json")
+
     if index_path.is_file():
         @app.get("/")
         def frontend_index() -> FileResponse:

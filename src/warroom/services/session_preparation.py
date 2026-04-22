@@ -69,6 +69,7 @@ class SnapshotPreparationService:
             }
 
         evidence_items, source_health = self._collect_live_evidence()
+        country_news_coverage = _build_country_news_coverage(evidence_items)
         snapshot = build_snapshot(
             session_id,
             evidence_items,
@@ -95,6 +96,7 @@ class SnapshotPreparationService:
             "collector_sources_used": sorted({item.source_family for item in evidence_items}),
             "fallback_reason": fallback_reason,
             "source_health": source_health,
+            "country_news_coverage": country_news_coverage,
         }
         snapshot = snapshot.model_copy(
             update={
@@ -559,14 +561,26 @@ def _apply_live_annotations(evidence: Evidence) -> Evidence:
         spillover_channels.append(SpilloverChannel.RISK_SENTIMENT)
 
     # --- News enrichment (by title keywords) ---
+    updates: dict[str, Any] = {}
     if evidence.category in {EvidenceCategory.NEWS, EvidenceCategory.X_POST}:
         title_lower = evidence.title.lower()
         spillover_channels.extend(_infer_channels_from_title(title_lower))
+        inferred_country = _infer_country_from_news(evidence)
+        if inferred_country is not None and inferred_country is not evidence.country_scope:
+            updates["country_scope"] = inferred_country
+            updates["packet_targets"] = _packet_targets_for_country(inferred_country)
+            updates["metadata"] = {
+                **evidence.metadata,
+                "country_attribution": inferred_country.value,
+                "country_attribution_method": "title_query_feed_heuristic",
+            }
 
     unique_channels = list(dict.fromkeys(spillover_channels))
-    if unique_channels == list(evidence.spillover_channels):
+    if unique_channels != list(evidence.spillover_channels):
+        updates["spillover_channels"] = unique_channels
+    if not updates:
         return evidence
-    return evidence.model_copy(update={"spillover_channels": unique_channels})
+    return evidence.model_copy(update=updates)
 
 
 # Keyword → channel mapping for news title analysis.
@@ -631,3 +645,125 @@ def _default_fetch_text(url: str) -> str:
     request = Request(url, headers={"User-Agent": "warroom-rss-collector"})
     with urlopen(request, timeout=30) as response:  # noqa: S310
         return cast(str, response.read().decode("utf-8"))
+
+
+_COUNTRY_NEWS_ALIASES: dict[CountryScope, list[str]] = {
+    CountryScope.US: [
+        "united states",
+        "u.s.",
+        "us ",
+        "america",
+        "federal reserve",
+        "fed ",
+        "treasury",
+        "wall street",
+        "nasdaq",
+        "s&p",
+    ],
+    CountryScope.KR: [
+        "south korea",
+        "korea",
+        "korean",
+        "seoul",
+        "bank of korea",
+        "bok",
+        "won",
+        "samsung",
+        "hynix",
+        "kospi",
+        "yonhap",
+    ],
+    CountryScope.EU: [
+        "eurozone",
+        "european",
+        "europe",
+        "ecb",
+        "euro ",
+        "brussels",
+        "germany",
+        "france",
+    ],
+    CountryScope.JP: [
+        "japan",
+        "japanese",
+        "tokyo",
+        "bank of japan",
+        "boj",
+        "yen",
+        "nikkei",
+    ],
+    CountryScope.CN: [
+        "china",
+        "chinese",
+        "beijing",
+        "pboc",
+        "yuan",
+        "renminbi",
+        "tariff",
+        "shanghai",
+    ],
+}
+
+_COUNTRY_PACKET = {
+    CountryScope.US: PacketBucket.US,
+    CountryScope.KR: PacketBucket.KR,
+    CountryScope.EU: PacketBucket.EU,
+    CountryScope.JP: PacketBucket.JP,
+    CountryScope.CN: PacketBucket.CN,
+}
+
+
+def _infer_country_from_news(evidence: Evidence) -> CountryScope | None:
+    haystack = " ".join(
+        str(part).lower()
+        for part in (
+            evidence.title,
+            evidence.summary,
+            evidence.provider,
+            evidence.source_family,
+            evidence.metadata.get("query_family", ""),
+            evidence.metadata.get("feed", ""),
+        )
+    )
+    scores: dict[CountryScope, int] = {}
+    for scope, aliases in _COUNTRY_NEWS_ALIASES.items():
+        scores[scope] = sum(1 for alias in aliases if alias in haystack)
+    best_scope, best_score = max(scores.items(), key=lambda item: item[1])
+    if best_score <= 0:
+        return evidence.country_scope if evidence.country_scope is not CountryScope.GLOBAL else None
+    return best_scope
+
+
+def _packet_targets_for_country(country: CountryScope) -> list[PacketBucket]:
+    target = _COUNTRY_PACKET.get(country)
+    if target is None:
+        return [PacketBucket.GLOBAL_SPILLOVER]
+    return [target, PacketBucket.GLOBAL_SPILLOVER]
+
+
+def _build_country_news_coverage(evidence_items: list[Evidence]) -> dict[str, dict[str, Any]]:
+    coverage: dict[str, dict[str, Any]] = {}
+    for scope in (
+        CountryScope.US,
+        CountryScope.KR,
+        CountryScope.EU,
+        CountryScope.JP,
+        CountryScope.CN,
+    ):
+        refs = [
+            item.evidence_id
+            for item in evidence_items
+            if item.country_scope is scope
+            and item.category in {EvidenceCategory.NEWS, EvidenceCategory.X_POST}
+        ]
+        mandatory = scope in {CountryScope.US, CountryScope.KR}
+        visible = mandatory or bool(refs)
+        coverage[scope.value] = {
+            "country_code": scope.value,
+            "news_count": len(refs),
+            "evidence_refs": refs[:5],
+            "visibility": "visible" if visible else "hidden",
+            "degraded": mandatory and not refs,
+            "reason": None if refs else "missing_country_relevant_news",
+        }
+    return coverage

@@ -204,7 +204,7 @@ class SessionRunner:
                     existing.metadata.get("debate_mode", DebateMode.DETERMINISTIC.value)
                 ),
                 llm_client=self.llm_client,
-                llm_rollout_stage=str(existing.metadata.get("llm_rollout_stage", "one_analyst")),
+                llm_rollout_stage=str(existing.metadata.get("llm_rollout_stage", "full")),
             )
         except Exception as exc:
             failed = running.model_copy(
@@ -314,6 +314,8 @@ class SessionRunner:
         ]
 
     def _save_result(self, result: SessionRunResult) -> None:
+        from warroom.services.session_projection import derive_session_projections
+
         self.artifact_store.save_json(
             result.session.session_id,
             "snapshot",
@@ -343,6 +345,44 @@ class SessionRunner:
             result.session.session_id,
             "delta",
             [item.model_dump(mode="json") for item in result.delta],
+        )
+        projections = derive_session_projections(
+            result.snapshot,
+            result.state,
+            result.claim_survival,
+            result.debate_trace,
+            result.delta,
+        )
+        self.artifact_store.save_json(
+            result.session.session_id,
+            "house_report",
+            projections.house_report.model_dump(mode="json"),
+        )
+        if projections.house_report.final_call_brief is not None:
+            self.artifact_store.save_json(
+                result.session.session_id,
+                "final_call",
+                projections.house_report.final_call_brief.model_dump(mode="json"),
+            )
+        self.artifact_store.save_json(
+            result.session.session_id,
+            "debate_consequence_trace",
+            projections.debate_consequence_trace.model_dump(mode="json"),
+        )
+        self.artifact_store.save_json(
+            result.session.session_id,
+            "geo_relationships",
+            projections.geo_relationships.model_dump(mode="json"),
+        )
+        self.artifact_store.save_json(
+            result.session.session_id,
+            "coverage",
+            projections.coverage.model_dump(mode="json"),
+        )
+        self.artifact_store.save_json(
+            result.session.session_id,
+            "country_briefs",
+            [item.model_dump(mode="json") for item in projections.country_briefs],
         )
 
     def _baseline_session_id(

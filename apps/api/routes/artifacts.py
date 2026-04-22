@@ -35,6 +35,14 @@ def fetch_artifacts_bundle(
         for item in _load_list_json(runner, session_id, "delta")
     ]
     projections = derive_session_projections(snapshot, state, claim_survival, debate_trace, delta)
+    house_report = _load_json_or_none(runner, session_id, "house_report")
+    final_call = _load_json_or_none(runner, session_id, "final_call")
+    debate_consequence_trace = _load_json_or_none(
+        runner, session_id, "debate_consequence_trace"
+    )
+    geo_relationships = _load_json_or_none(runner, session_id, "geo_relationships")
+    coverage = _load_json_or_none(runner, session_id, "coverage")
+    country_briefs = _load_json_or_none(runner, session_id, "country_briefs")
     return {
         "evidence": [item.model_dump(mode="json") for item in snapshot.evidence_items],
         "regime_brief": _dump_optional(state.regime_brief),
@@ -50,13 +58,20 @@ def fetch_artifacts_bundle(
         "debate_trace": debate_trace.model_dump(mode="json"),
         "house_view": _load_json(runner, session_id, "house_view"),
         "delta": [item.model_dump(mode="json") for item in delta],
-        "house_report": projections.house_report.model_dump(mode="json"),
-        "debate_consequence_trace": projections.debate_consequence_trace.model_dump(mode="json"),
-        "geo_relationships": projections.geo_relationships.model_dump(mode="json"),
-        "coverage": projections.coverage.model_dump(mode="json"),
-        "country_briefs": [
-            item.model_dump(mode="json") for item in projections.country_briefs
-        ],
+        "house_report": house_report or projections.house_report.model_dump(mode="json"),
+        "final_call": final_call
+        or (
+            projections.house_report.final_call_brief.model_dump(mode="json")
+            if projections.house_report.final_call_brief is not None
+            else {"final_call": projections.house_report.final_call}
+        ),
+        "debate_consequence_trace": debate_consequence_trace
+        or projections.debate_consequence_trace.model_dump(mode="json"),
+        "geo_relationships": geo_relationships
+        or projections.geo_relationships.model_dump(mode="json"),
+        "coverage": coverage or projections.coverage.model_dump(mode="json"),
+        "country_briefs": country_briefs
+        or [item.model_dump(mode="json") for item in projections.country_briefs],
     }
 
 
@@ -218,6 +233,17 @@ def _load_json(runner: SessionRunner, session_id: str, artifact_name: str) -> ob
             404,
             session_id,
         ) from exc
+
+
+def _load_json_or_none(
+    runner: SessionRunner,
+    session_id: str,
+    artifact_name: str,
+) -> object | None:
+    try:
+        return runner.artifact_store.load_json(session_id, artifact_name)
+    except (FileNotFoundError, KeyError):
+        return None
 
 
 def _dump_optional(value: Any) -> dict[str, Any] | None:

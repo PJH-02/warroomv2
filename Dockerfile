@@ -11,6 +11,7 @@ WORKDIR /app/apps/web
 COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
 RUN corepack enable && pnpm install --no-frozen-lockfile
 COPY apps/web/index.html apps/web/tsconfig.json ./
+COPY apps/web/public ./public
 COPY apps/web/src ./src
 RUN pnpm typecheck && pnpm build
 

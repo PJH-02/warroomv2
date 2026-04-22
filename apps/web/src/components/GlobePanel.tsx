@@ -20,7 +20,7 @@ export default function GlobePanel({
   return (
     <section className="panel globe-panel" aria-labelledby="globe-title">
       <div className="panel-heading">
-        <p className="eyebrow">Thin globe milestone</p>
+        <p className="eyebrow">Relationship map</p>
         <h2 id="globe-title">Country relationship globe</h2>
       </div>
       <div className="globe-stage">

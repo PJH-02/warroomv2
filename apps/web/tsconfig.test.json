@@ -14,6 +14,8 @@
     "src/contracts/**/*.ts",
     "src/fixtures/**/*.ts",
     "src/manualSession.ts",
-    "src/viewModels/globeViewModel.ts"
+    "src/viewModels/globeViewModel.ts",
+    "src/viewModels/relationshipViewModel.ts",
+    "src/viewModels/reportViewModel.ts"
   ]
 }

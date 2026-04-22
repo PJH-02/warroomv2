@@ -19,7 +19,7 @@ import type {
 } from '../contracts/index.js'
 
 export const fixtureTimestamp = '2026-04-10T00:00:00Z'
-export const fixtureSessionId = 'session-a'
+export const fixtureSessionId = 'fixture-session'
 export const fixtureRoomId = 'room-a'
 
 export const fixtureSession: Session = {

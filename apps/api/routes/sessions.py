@@ -34,7 +34,7 @@ class CreateSessionRequest(BaseModel):
     session_id: str | None = Field(default=None, min_length=1)
     metadata: dict[str, Any] = Field(default_factory=dict)
     data_mode: DataMode = DataMode.DEMO
-    debate_mode: DebateMode = DebateMode.LLM
+    debate_mode: DebateMode = DebateMode.DETERMINISTIC
 
 
 class RunSessionRequest(BaseModel):
@@ -52,7 +52,7 @@ class PrepareSessionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     data_mode: DataMode = DataMode.DEMO
-    debate_mode: DebateMode = DebateMode.LLM
+    debate_mode: DebateMode = DebateMode.DETERMINISTIC
 
 
 class PrepareSessionResponse(BaseModel):
@@ -91,7 +91,7 @@ def create_session(
                 "debate_mode": request.debate_mode.value,
                 "moderator_mode": "deterministic",
                 "llm_rollout_stage": (
-                    str(request.metadata.get("llm_rollout_stage", "one_analyst"))
+                    str(request.metadata.get("llm_rollout_stage", "full"))
                     if request.debate_mode is DebateMode.LLM
                     else "disabled"
                 ),
@@ -145,6 +145,12 @@ def run_session(
         f"{session_id}/claim_survival.json",
         f"{session_id}/debate_trace.json",
         f"{session_id}/delta.json",
+        f"{session_id}/house_report.json",
+        f"{session_id}/final_call.json",
+        f"{session_id}/debate_consequence_trace.json",
+        f"{session_id}/geo_relationships.json",
+        f"{session_id}/coverage.json",
+        f"{session_id}/country_briefs.json",
     ]
     events: list[EventEnvelope] = []
     suppress_terminal_events_from_runner = True
@@ -217,10 +223,14 @@ def prepare_session(
     session = runner.fetch_session(session_id)
     if session is None:
         raise _api_error("session_not_found", f"Unknown session_id: {session_id}", 404)
-    if request.debate_mode is DebateMode.LLM and not llm_client.config.api_key:
+    if (
+        request.debate_mode is DebateMode.LLM
+        and not llm_client.config.api_key
+        and not llm_client.config.nvda_api_key
+    ):
         raise _api_error(
             "session_prepare_failed",
-            "WARROOM_LLM_API_KEY or ZAI_API_KEY is required for debate_mode=llm",
+            "WARROOM_LLM_API_KEY, ZAI_API_KEY, or NVDA_LLM_API_KEY is required for debate_mode=llm",
             400,
             session_id=session_id,
         )
@@ -248,7 +258,7 @@ def prepare_session(
                 "debate_mode": request.debate_mode.value,
                 "moderator_mode": "deterministic",
                 "llm_rollout_stage": (
-                    str(session.metadata.get("llm_rollout_stage", "one_analyst"))
+                    str(session.metadata.get("llm_rollout_stage", "full"))
                     if request.debate_mode is DebateMode.LLM
                     else "disabled"
                 ),

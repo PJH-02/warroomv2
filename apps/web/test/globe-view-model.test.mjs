@@ -32,6 +32,6 @@ test('buildGlobeViewModel derives relationship arcs with linked debate turns', (
   assert.match(usKrArc.label, /U\.S\..*Korea/i)
   assert.equal(usKrArc.evidenceIds.includes('spillover-usd'), true)
   assert.equal(usKrArc.channels.includes('usd'), true)
-  assert.equal(usKrArc.linkedMessages.some((message) => message.id === 'session-a:turn-0'), true)
-  assert.equal(usKrArc.linkedMessages.some((message) => message.id === 'session-a:turn-1'), true)
+  assert.equal(usKrArc.linkedMessages.some((message) => message.id === 'fixture-session:turn-0'), true)
+  assert.equal(usKrArc.linkedMessages.some((message) => message.id === 'fixture-session:turn-1'), true)
 })

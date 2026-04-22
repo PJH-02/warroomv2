@@ -26,6 +26,10 @@ class ModelRouterConfig:
     api_key: str | None = None
     base_url: str = "https://api.z.ai/api/paas/v4/"
     timeout_seconds: float = 30.0
+    nvda_api_key: str | None = None
+    nvda_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvda_low_cost_model: str = "meta/llama3-8b-instruct"
+    nvda_synthesis_model: str = "meta/llama3-70b-instruct"
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "ModelRouterConfig":
@@ -37,6 +41,14 @@ class ModelRouterConfig:
             api_key=source.get("WARROOM_LLM_API_KEY") or source.get("ZAI_API_KEY"),
             base_url=source.get("WARROOM_LLM_BASE_URL", cls.base_url),
             timeout_seconds=float(timeout) if timeout is not None else cls.timeout_seconds,
+            nvda_api_key=source.get("NVDA_LLM_API_KEY"),
+            nvda_base_url=source.get("NVDA_LLM_BASE_URL", cls.nvda_base_url),
+            nvda_low_cost_model=source.get(
+                "NVDA_LOW_COST_MODEL", cls.nvda_low_cost_model
+            ),
+            nvda_synthesis_model=source.get(
+                "NVDA_SYNTHESIS_MODEL", cls.nvda_synthesis_model
+            ),
         )
 
 

@@ -39,14 +39,13 @@ export function SessionControls({ session, status, error, defaultDataMode, defau
   return (
     <section className="panel hero-panel" aria-labelledby="war-room-title">
       <div>
-        <p className="eyebrow">House-view-first macro committee</p>
-        <h1 id="war-room-title">AI Analyst War Room</h1>
+        <p className="eyebrow">Korean final-call macro committee</p>
+        <h1 id="war-room-title">AI 애널리스트 워룸</h1>
         <p className="hero-copy">
-          Freeze one evidence snapshot, surface the final house call, then trace which debate
-          turns and country spillovers kept or changed that conclusion.
+          증거 스냅샷을 고정하고 하우스 최종 콜, 미국/한국 시사점, 국가별 근거 상태를 먼저 보여줍니다.
         </p>
       </div>
-      <div className="session-card" aria-live="polite">
+      <div className="run-card" aria-live="polite">
         <span className={`status-pill status-${status}`}>{statusLabel(status)}</span>
         {dataMode || debateMode ? (
           <div className="mode-row">
@@ -63,16 +62,16 @@ export function SessionControls({ session, status, error, defaultDataMode, defau
           </div>
         ) : null}
         <button type="button" className="primary-action" disabled={isBusy} onClick={onStart}>
-          {isBusy ? 'Running session…' : 'Start manual session'}
+          {isBusy ? '분석 실행 중…' : '수동 세션 시작'}
         </button>
         <dl>
           <div>
-            <dt>Session</dt>
-            <dd>{session?.session_id ?? 'Not started'}</dd>
+            <dt>상태</dt>
+            <dd>{session ? '세션 준비됨' : '시작 전'}</dd>
           </div>
           <div>
-            <dt>Room</dt>
-            <dd>{session?.room_id ?? 'macro-room'}</dd>
+            <dt>룸</dt>
+            <dd>{session?.room_id ? '매크로 룸' : 'macro-room'}</dd>
           </div>
         </dl>
         {fallbackReason ? <p className="mode-note">Fallback: {formatModeLabel(fallbackReason)}</p> : null}
@@ -139,7 +138,7 @@ export function HouseReportPanel({
             <EvidenceRefs refs={report.evidence_refs} />
           </article>
           <article>
-            <h3>Linked consequence paths</h3>
+            <h3>Consequence links</h3>
             {report.consequence_ids.length > 0 ? (
               <div className="report-link-grid">
                 {report.consequence_ids.map((consequenceId) => (
@@ -187,7 +186,7 @@ export function HouseReportPanel({
             )}
           </article>
           <article>
-            <h3>Dissent preserved</h3>
+            <h3>Risk caveats</h3>
             {report.dissent.length > 0 ? (
               <ul className="compact-list">
                 {report.dissent.map((item) => (
@@ -335,7 +334,7 @@ export function ProgressShell({ events }: ProgressShellProps) {
     <section className="panel" aria-labelledby="progress-title">
       <div className="panel-heading">
         <p className="eyebrow">Live progress shell</p>
-        <h2 id="progress-title">Run milestones</h2>
+        <h2 id="progress-title">Progress timeline</h2>
       </div>
       <ol className="progress-list">
         {orderedEvents.length > 0 ? (

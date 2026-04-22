@@ -155,6 +155,105 @@ class HouseReport(BaseModel):
     dissent: list[str] = Field(default_factory=list)
     evidence_refs: list[str] = Field(default_factory=list)
     consequence_ids: list[str] = Field(default_factory=list)
+    macro_summary: str = Field(default="Macro summary is unavailable.", min_length=1)
+    geopolitical_issue_summary: str = Field(
+        default="Geopolitical issue summary is unavailable.",
+        min_length=1,
+    )
+    debate_summary: str = Field(default="Debate synthesis is unavailable.", min_length=1)
+    analyst_run_summaries: list[AnalystRunSummary] = Field(default_factory=list)
+    generation_mode: str = Field(default="deterministic_projection", min_length=1)
+    provenance: FinalCallProvenance | None = None
+    final_call_brief: FinalCallBrief | None = None
+
+
+
+
+class LinkedEvidenceCard(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    evidence_id: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    provider: str = Field(min_length=1)
+    source_family: str = Field(min_length=1)
+    observed_at: datetime
+    published_at: datetime | None = None
+    country_scope: str = Field(min_length=1)
+    country_name: str = Field(min_length=1)
+    url: str = Field(min_length=1)
+    freshness: str = Field(min_length=1)
+    summary: str = Field(min_length=1)
+
+
+class CountryAnalystBrief(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    country_code: str = Field(min_length=1)
+    country_name: str = Field(min_length=1)
+    analyst_label: str = Field(min_length=1)
+    visibility: str = Field(min_length=1)
+    degraded: bool = False
+    degraded_reason: str | None = None
+    summary: str = Field(min_length=1)
+    evidence_refs: list[str] = Field(default_factory=list)
+    evidence_cards: list[LinkedEvidenceCard] = Field(default_factory=list)
+
+
+class AnalystRunSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    role: RoleId
+    phase: RuntimePhase
+    stage: str = Field(default="unknown", min_length=1)
+    mode: str = Field(min_length=1)
+    generation_mode: str = Field(default="deterministic", min_length=1)
+    status: str = Field(min_length=1)
+    degraded: bool = False
+    summary: str = Field(min_length=1)
+    evidence_refs: list[str] = Field(default_factory=list)
+    message_id: str | None = None
+    provider: str | None = None
+    model: str | None = None
+    degraded_reason: str | None = None
+
+
+class FinalCallProvenance(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    generation_mode: str = Field(min_length=1)
+    generated_by_stage: str = Field(default="pm_synthesis", min_length=1)
+    debate_mode: str = Field(default="deterministic", min_length=1)
+    llm_rollout_stage: str | None = None
+    source_message_ids: list[str] = Field(default_factory=list)
+    source_claim_ids: list[str] = Field(default_factory=list)
+    llm_active_stages: list[str] = Field(default_factory=list)
+    llm_degraded_stages: list[str] = Field(default_factory=list)
+    llm_provider_by_stage: dict[str, str] = Field(default_factory=dict)
+    llm_model_by_stage: dict[str, str] = Field(default_factory=dict)
+    llm_stage_failures: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+
+class FinalCallBrief(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    final_call: str = Field(min_length=1)
+    macro_summary: str = Field(min_length=1)
+    geopolitical_summary: str = Field(min_length=1)
+    geopolitical_issue_summary: str = Field(
+        default="Geopolitical issue summary is unavailable.",
+        min_length=1,
+    )
+    debate_summary: str = Field(min_length=1)
+    debate_synthesis: str = Field(default="Debate synthesis is unavailable.", min_length=1)
+    us_implication: str = Field(min_length=1)
+    kr_implication: str = Field(min_length=1)
+    top_risks: list[str] = Field(default_factory=list)
+    evidence_cards: list[LinkedEvidenceCard] = Field(default_factory=list)
+    country_analysts: list[CountryAnalystBrief] = Field(default_factory=list)
+    analyst_runs: list[AnalystRunSummary] = Field(default_factory=list)
+    analyst_run_summaries: list[AnalystRunSummary] = Field(default_factory=list)
+    generation_mode: str = Field(default="deterministic_projection", min_length=1)
+    provenance: FinalCallProvenance
 
 
 class DebateConsequenceItem(BaseModel):
@@ -198,9 +297,12 @@ class GeoArc(BaseModel):
     source_country_code: str = Field(min_length=1)
     target_country_code: str = Field(min_length=1)
     relation_type: str = Field(min_length=1)
+    relationship_category: str = Field(default="tension_conflict", min_length=1)
+    channels: list[str] = Field(default_factory=list)
     intensity: float = Field(ge=0.0, le=1.0)
     summary: str = Field(min_length=1)
     evidence_refs: list[str] = Field(default_factory=list)
+    source_urls: list[str] = Field(default_factory=list)
     message_ids: list[str] = Field(default_factory=list)
 
 
@@ -231,6 +333,10 @@ class CountryBrief(BaseModel):
     evidence_refs: list[str] = Field(default_factory=list)
     consequence_ids: list[str] = Field(default_factory=list)
     message_ids: list[str] = Field(default_factory=list)
+    visibility: str = Field(default="visible", min_length=1)
+    degraded: bool = False
+    degraded_reason: str | None = None
+    evidence_cards: list[LinkedEvidenceCard] = Field(default_factory=list)
 
 
 class DeltaItem(BaseModel):

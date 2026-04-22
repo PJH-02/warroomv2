@@ -53,6 +53,12 @@ def test_session_routes_create_list_fetch_and_run_manual_session(tmp_path: Path)
         "session-a/claim_survival.json",
         "session-a/debate_trace.json",
         "session-a/delta.json",
+        "session-a/house_report.json",
+        "session-a/final_call.json",
+        "session-a/debate_consequence_trace.json",
+        "session-a/geo_relationships.json",
+        "session-a/coverage.json",
+        "session-a/country_briefs.json",
     ]
     assert [event["sequence"] for event in run_payload["events"]] == list(range(1, 16))
     assert run_payload["events"][0]["event_type"] == "session_started"

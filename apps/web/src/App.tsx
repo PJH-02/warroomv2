@@ -1,24 +1,18 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
-import {
-  ConsequenceTracePanel,
-  ConversationPanel,
-  CountryDetailPanel,
-  DebateDrillDown,
-  HouseReportPanel,
-  ProgressShell,
-  SessionControls,
-} from './components/WarRoomPanels'
+import { SessionControls } from './components/WarRoomPanels'
 import { MacroFeedPanel } from './components/MacroFeedPanel'
 import { ExportPanel } from './components/ExportPanel'
-import SnapshotGlobePanel from './components/SnapshotGlobePanel'
+import { RelationshipGlobe3D } from './components/RelationshipGlobe3D'
+import { AnalystDebatePanel } from './components/AnalystDebatePanel'
+import { FinalCallBriefPanel } from './components/FinalCallBriefPanel'
+import { WarRoomTabs, type WarRoomTabId } from './components/WarRoomTabs'
 import './styles/warroom.css'
 import { WarRoomApiError, createWarRoomApiClient } from './api/client'
 import type {
   DataMode,
   DebateMode,
   Snapshot,
-  SnapshotRelationship,
   SnapshotSummary,
 } from './contracts'
 import { describeManualSessionError } from './manualSession'
@@ -29,6 +23,8 @@ import type {
   SessionStatus,
 } from './viewModels/sessionViewModel'
 import { buildSessionViewModel } from './viewModels/sessionViewModel'
+import { buildFinalCallBriefViewModel } from './viewModels/reportViewModel'
+import { buildGeoRelationshipPairs, buildGlobeContextCountries, buildSnapshotRelationshipPairs, relationshipCategoryLabel } from './viewModels/relationshipViewModel'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 const apiClient = createWarRoomApiClient({ baseUrl: API_BASE_URL })
@@ -37,7 +33,6 @@ const DEFAULT_DEBATE_MODE: DebateMode = resolveDebateMode(import.meta.env.VITE_W
 const DEFAULT_LLM_ROLLOUT_STAGE: 'one_analyst' | 'full' = resolveLlmRolloutStage(
   import.meta.env.VITE_WARROOM_LLM_ROLLOUT_STAGE,
 )
-const GlobePanel = lazy(async () => import('./components/GlobePanel'))
 
 type SnapshotLoadState = 'loading' | 'ready' | 'missing' | 'failed'
 
@@ -46,9 +41,6 @@ export default function App() {
   const [events, setEvents] = useState<SessionEvent[]>([])
   const [artifactBundle, setArtifactBundle] = useState<ArtifactBundle | null>(null)
   const [status, setStatus] = useState<SessionStatus | 'idle'>('idle')
-  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null)
-  const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(null)
-  const [selectedConsequenceId, setSelectedConsequenceId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [latestSnapshot, setLatestSnapshot] = useState<Snapshot | null>(null)
   const [snapshotSummary, setSnapshotSummary] = useState<SnapshotSummary | null>(null)
@@ -56,22 +48,32 @@ export default function App() {
   const [snapshotLoadState, setSnapshotLoadState] = useState<SnapshotLoadState>('loading')
   const [snapshotError, setSnapshotError] = useState<string | null>(null)
   const [showMetadata, setShowMetadata] = useState(false)
+  const [activeTab, setActiveTab] = useState<WarRoomTabId>('map')
+  const [selectedPairId, setSelectedPairId] = useState<string | null>(null)
+  const [mapSideTab, setMapSideTab] = useState<'countries' | 'issues'>('countries')
 
   const viewModel = useMemo(() => buildSessionViewModel(artifactBundle), [artifactBundle])
-  const selectedMessage =
-    viewModel.conversation.find((message) => message.id === selectedMessageId) ??
-    viewModel.conversation[0] ??
-    null
-  const effectiveSelectedCountryCode =
-    selectedCountryCode ?? viewModel.countryDetails[0]?.countryCode ?? null
-  const selectedCountry =
-    viewModel.countryDetails.find(
-      (country) => country.countryCode === effectiveSelectedCountryCode,
-    ) ?? null
+  const finalBrief = useMemo(
+    () => buildFinalCallBriefViewModel(viewModel.houseReport, artifactBundle),
+    [viewModel.houseReport, artifactBundle],
+  )
+  const relationshipPairs = useMemo(() => (
+    artifactBundle?.geo_relationships
+      ? buildGeoRelationshipPairs(viewModel.geoNodes, viewModel.geoArcs)
+      : buildSnapshotRelationshipPairs(snapshotSummary?.relationships ?? [])
+  ), [artifactBundle?.geo_relationships, snapshotSummary?.relationships, viewModel.geoArcs, viewModel.geoNodes])
+  const selectedPair = relationshipPairs.find((pair) => pair.id === selectedPairId) ?? relationshipPairs[0] ?? null
+  const globeCountries = useMemo(() => buildGlobeContextCountries(relationshipPairs), [relationshipPairs])
 
   useEffect(() => {
     void loadLatestSnapshotDashboard()
   }, [])
+
+  useEffect(() => {
+    if (relationshipPairs.length > 0 && selectedPairId == null) {
+      setSelectedPairId(relationshipPairs[0].id)
+    }
+  }, [relationshipPairs, selectedPairId])
 
   async function loadLatestSnapshotDashboard() {
     setSnapshotLoadState('loading')
@@ -108,10 +110,8 @@ export default function App() {
     setError(null)
     setEvents([])
     setArtifactBundle(null)
-    setSelectedMessageId(null)
-    setSelectedCountryCode(null)
-    setSelectedConsequenceId(null)
     setStatus('created')
+    setActiveTab('map')
 
     let eventSource: EventSource | null = null
     let sessionId: string | null = null
@@ -137,9 +137,7 @@ export default function App() {
 
       const bundle = await fetchArtifactsBundle(created.session_id)
       setArtifactBundle(bundle)
-      setSelectedMessageId(bundle.debate_trace?.messages[0]?.id ?? null)
-      setSelectedCountryCode(bundle.geo_relationships?.nodes[0]?.country_code ?? null)
-      setSelectedConsequenceId(bundle.debate_consequence_trace?.items[0]?.id ?? null)
+      setActiveTab('brief')
     } catch (unknownError) {
       setError(describeManualSessionError(unknownError, sessionId))
       setStatus('failed')
@@ -150,7 +148,6 @@ export default function App() {
 
   return (
     <main className="war-room-shell">
-      {/* ─── 1. Hero + Session Controls ─── */}
       <SessionControls
         session={session}
         status={status}
@@ -160,119 +157,58 @@ export default function App() {
         onStart={startManualSession}
       />
 
-      {/* ─── 2. Globe + Relationships (always visible) ─── */}
-      {snapshotSummary ? (
-        <div className="snapshot-globe-section">
-          <SnapshotGlobePanel relationships={snapshotSummary.relationships} />
-          <div className="snapshot-globe-sidebar">
-            <SnapshotStatusBar summary={snapshotSummary} snapshot={latestSnapshot} />
-            {snapshotSummary.relationships.length > 0 ? (
-              snapshotSummary.relationships.slice(0, 6).map((rel) => (
-                <div key={rel.relationship_id} className="relationship-chip">
-                  <div className="relationship-chip-header">
-                    <span className="relationship-chip-countries">
-                      {rel.country_names.join(' ↔ ')}
-                    </span>
-                    <span className="relationship-chip-label">{rel.label}</span>
-                  </div>
-                  <p className="relationship-chip-summary">{rel.summary}</p>
-                  <div className="relationship-chip-channels">
-                    {rel.channels.map((ch) => (
-                      <span key={ch} className="channel-tag">{ch}</span>
-                    ))}
-                  </div>
+      <WarRoomTabs activeTab={activeTab} onChange={setActiveTab}>
+        {activeTab === 'map' ? (
+          <section className="tab-stack" aria-label="지도 / 최신 스냅샷">
+            {snapshotSummary ? (
+              <div className="snapshot-globe-section">
+                <div className="map-stack">
+                  <RelationshipGlobe3D pairs={relationshipPairs} selectedPairId={selectedPair?.id ?? null} onSelectPair={setSelectedPairId} />
                 </div>
-              ))
+                <aside className="snapshot-globe-sidebar reference-side-panel">
+                  <SnapshotStatusBar summary={snapshotSummary} snapshot={latestSnapshot} />
+                  <div className="map-side-tabs" role="tablist" aria-label="지도 정보 패널">
+                    <button type="button" className={mapSideTab === 'countries' ? 'map-side-tab active' : 'map-side-tab'} onClick={() => setMapSideTab('countries')}>국가 카드</button>
+                    <button type="button" className={mapSideTab === 'issues' ? 'map-side-tab active' : 'map-side-tab'} onClick={() => setMapSideTab('issues')}>이슈</button>
+                  </div>
+                  {mapSideTab === 'countries' ? (
+                    <CountryCardsPanel countries={globeCountries} />
+                  ) : (
+                    <IssueDigestPanel summary={snapshotSummary} exportText={snapshotExportText || snapshotSummary.export_text} />
+                  )}
+                </aside>
+              </div>
             ) : (
-              <p className="empty-state">No relationship entries in latest snapshot.</p>
+              <SnapshotLoadingPanel loadState={snapshotLoadState} error={snapshotError} />
             )}
-          </div>
-        </div>
-      ) : (
-        <SnapshotLoadingPanel loadState={snapshotLoadState} error={snapshotError} />
-      )}
+          </section>
+        ) : null}
 
-      {/* ─── 3. Analyst Debate & Report (when manual session run) ─── */}
-      {artifactBundle ? (
-        <section className="manual-lane" aria-labelledby="manual-lane-title">
-          <div className="panel-heading">
-            <p className="eyebrow">AI analyst debate results</p>
-            <h2 id="manual-lane-title">House report &amp; debate trace</h2>
-          </div>
-          <div className="top-grid">
-            <HouseReportPanel
-              report={viewModel.houseReport}
-              coverage={viewModel.coverage}
-              latestAnalysis={viewModel.latestAnalysis}
-              selectedConsequenceId={selectedConsequenceId}
-              selectedCountryCode={effectiveSelectedCountryCode}
-              onSelectConsequence={setSelectedConsequenceId}
-              onSelectCountry={setSelectedCountryCode}
-            />
-            <Suspense fallback={<section className="panel">Loading globe…</section>}>
-              <GlobePanel
-                nodes={viewModel.geoNodes}
-                arcs={viewModel.geoArcs}
-                selectedCountryCode={effectiveSelectedCountryCode}
-                selectedConsequenceId={selectedConsequenceId}
-                onSelectCountry={setSelectedCountryCode}
-              />
-            </Suspense>
-          </div>
-          <div className="content-grid">
-            <div className="main-stack">
-              <ConsequenceTracePanel
-                items={viewModel.consequenceTrace}
-                selectedConsequenceId={selectedConsequenceId}
-                onSelectConsequence={setSelectedConsequenceId}
-                onSelectMessage={setSelectedMessageId}
-                onSelectCountry={setSelectedCountryCode}
-              />
-              <ConversationPanel
-                messages={viewModel.conversation}
-                selectedMessageId={selectedMessage?.id ?? null}
-                onSelectMessage={setSelectedMessageId}
-              />
-            </div>
-            <div className="side-stack">
-              <CountryDetailPanel country={selectedCountry} />
-              <ProgressShell events={events} />
-              <DebateDrillDown selectedMessage={selectedMessage} bundle={artifactBundle} />
-            </div>
-          </div>
-        </section>
-      ) : null}
+        {activeTab === 'brief' ? (
+          <FinalCallBriefPanel brief={finalBrief} />
+        ) : null}
 
-      {/* ─── 4. Macro Data Feed + Headlines ─── */}
+        {activeTab === 'process' ? (
+          <AnalystDebatePanel messages={viewModel.conversation} consequences={viewModel.consequenceTrace} />
+        ) : null}
+      </WarRoomTabs>
+
       {snapshotSummary ? (
-        <div className="macro-grid">
-          <MacroFeedPanel
-            countries={snapshotSummary.countries}
-            headlines={snapshotSummary.headlines}
-          />
-          <ExportPanel exportText={snapshotExportText || snapshotSummary.export_text} />
-        </div>
-      ) : null}
-
-      {/* ─── 5. Detailed Metadata (collapsible) ─── */}
-      {snapshotSummary ? (
-        <section className="panel">
-          <div
+        <section className="panel metadata-panel">
+          <button
+            type="button"
             className="collapsible-header"
             onClick={() => setShowMetadata(!showMetadata)}
           >
             <div className="panel-heading" style={{ marginBottom: 0 }}>
-              <p className="eyebrow">Snapshot metadata</p>
-              <h2>Coverage details &amp; source health</h2>
+              <p className="eyebrow">Operator metadata</p>
+              <h2>소스 상태 / 커버리지 세부 정보</h2>
             </div>
-            <span className="toggle-indicator">{showMetadata ? '▲ Hide' : '▼ Show'}</span>
-          </div>
+            <span className="toggle-indicator">{showMetadata ? '▲ 숨기기' : '▼ 보기'}</span>
+          </button>
           {showMetadata ? (
             <div style={{ marginTop: '1rem' }}>
-              <SnapshotMetadataDetail
-                summary={snapshotSummary}
-                snapshot={latestSnapshot}
-              />
+              <SnapshotMetadataDetail summary={snapshotSummary} snapshot={latestSnapshot} />
             </div>
           ) : null}
         </section>
@@ -293,7 +229,7 @@ function SnapshotStatusBar({
   return (
     <div className="status-bar">
       <span className="status-bar-label">Snapshot</span>
-      <span>{summary.snapshot_id}</span>
+      <span>Latest</span>
       <span className="status-bar-divider" />
       <span className="status-bar-label">Coverage</span>
       <span className={`metric-pill ${summary.coverage.overall_status === 'verified' ? 'coverage-ok' : ''}`}>
@@ -426,7 +362,7 @@ function resolveDebateMode(value: string | undefined): DebateMode {
 }
 
 function resolveLlmRolloutStage(value: string | undefined): 'one_analyst' | 'full' {
-  return value === 'full' ? 'full' : 'one_analyst'
+  return value === 'one_analyst' ? 'one_analyst' : 'full'
 }
 
 function fetchArtifactsBundle(sessionId: string): Promise<ArtifactBundle> {
@@ -482,4 +418,61 @@ function mergeEvents(current: SessionEvent[], incoming: SessionEvent[]): Session
     byId.set(event.event_id, event)
   }
   return [...byId.values()].sort((left, right) => left.sequence - right.sequence)
+}
+
+type CountryCardsPanelProps = {
+  countries: ReturnType<typeof buildGlobeContextCountries>
+}
+
+function CountryCardsPanel({ countries }: CountryCardsPanelProps) {
+  const layerLabels: Record<string, string> = {
+    geopolitics: '지정학',
+    resources: '자원',
+    industry: '산업',
+    risk: '리스크',
+  }
+  return (
+    <div className="reference-country-card-list">
+      {countries.map((country) => (
+        <article key={country.code} className={country.active ? 'reference-country-card active' : 'reference-country-card'}>
+          <span className={`country-layer-dot layer-${country.layer}`} />
+          <div>
+            <strong>{country.flag} {country.name}</strong>
+            <span>{layerLabels[country.layer]} · {country.active ? 'WarRoom 활성' : '지도 맥락'}</span>
+          </div>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function IssueDigestPanel({ summary, exportText }: { summary: SnapshotSummary; exportText: string }) {
+  const topHeadlines = summary.headlines.slice(0, 8)
+  const topRelationships = summary.relationships.slice(0, 5)
+  return (
+    <div className="reference-issue-digest">
+      <section>
+        <h3>최신 이슈 요약</h3>
+        {topHeadlines.length > 0 ? topHeadlines.map((headline) => (
+          <a key={headline.evidence_id} href={headline.source_url} target="_blank" rel="noopener noreferrer" className="issue-digest-item">
+            <strong>{headline.title}</strong>
+            <span>{headline.country_name} · {headline.source} · {headline.age}</span>
+          </a>
+        )) : <p className="empty-state">최신 헤드라인이 없습니다.</p>}
+      </section>
+      <section>
+        <h3>관계 신호</h3>
+        {topRelationships.map((relationship) => (
+          <div key={relationship.relationship_id} className="issue-digest-item muted">
+            <strong>{relationship.country_names.join(' ↔ ')}</strong>
+            <span>{relationshipCategoryLabel(relationship.category)} · {relationship.channels.join(', ')}</span>
+          </div>
+        ))}
+      </section>
+      <details className="issue-export-details">
+        <summary>브리핑 원문 보기</summary>
+        <pre>{exportText.slice(0, 1200)}</pre>
+      </details>
+    </div>
+  )
 }

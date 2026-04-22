@@ -73,7 +73,7 @@ test('describeManualSessionError adds missing-key guidance for llm prepare failu
     400,
     {
       error_code: 'session_prepare_failed',
-      message: 'WARROOM_LLM_API_KEY or ZAI_API_KEY is required for debate_mode=llm',
+      message: 'WARROOM_LLM_API_KEY, ZAI_API_KEY, or NVDA_LLM_API_KEY is required for debate_mode=llm',
       session_id: 'session-key',
       retryable: false,
     },
@@ -82,6 +82,6 @@ test('describeManualSessionError adds missing-key guidance for llm prepare failu
 
   const message = describeManualSessionError(error)
 
-  assert.match(message, /Set WARROOM_LLM_API_KEY or ZAI_API_KEY/i)
+  assert.match(message, /Set WARROOM_LLM_API_KEY, ZAI_API_KEY, or NVDA_LLM_API_KEY/i)
   assert.match(message, /session: session-key/)
 })

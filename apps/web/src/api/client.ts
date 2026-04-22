@@ -468,6 +468,21 @@ function ensureHouseReport(value: unknown): HouseReport {
   ensureArray(record.dissent, 'houseReport.dissent')
   ensureArray(record.evidence_refs, 'houseReport.evidence_refs')
   ensureArray(record.consequence_ids, 'houseReport.consequence_ids')
+  if (record.final_call_brief != null) {
+    const brief = ensureRecord(record.final_call_brief, 'houseReport.final_call_brief')
+    if (brief.final_call != null) ensureString(brief.final_call, 'houseReport.final_call_brief.final_call')
+    if (brief.macro_summary != null) ensureString(brief.macro_summary, 'houseReport.final_call_brief.macro_summary')
+    if (brief.geopolitical_summary != null) ensureString(brief.geopolitical_summary, 'houseReport.final_call_brief.geopolitical_summary')
+    if (brief.debate_summary != null) ensureString(brief.debate_summary, 'houseReport.final_call_brief.debate_summary')
+    if (brief.generation_mode != null) ensureString(brief.generation_mode, 'houseReport.final_call_brief.generation_mode')
+    ensureArray(brief.top_risks ?? [], 'houseReport.final_call_brief.top_risks')
+    ensureArray(brief.evidence_cards ?? [], 'houseReport.final_call_brief.evidence_cards')
+    ensureArray(brief.country_analysts ?? [], 'houseReport.final_call_brief.country_analysts')
+    ensureArray(brief.analyst_runs ?? [], 'houseReport.final_call_brief.analyst_runs')
+    if (brief.provenance != null) {
+      ensureRecord(brief.provenance, 'houseReport.final_call_brief.provenance')
+    }
+  }
   return record as unknown as HouseReport
 }
 

@@ -441,6 +441,100 @@ export interface HouseReport {
   dissent: string[]
   evidence_refs: string[]
   consequence_ids: string[]
+  macro_summary?: string
+  geopolitical_issue_summary?: string
+  debate_summary?: string
+  analyst_run_summaries?: FinalCallAnalystRun[]
+  generation_mode?: string
+  provenance?: FinalCallBriefProvenance | null
+  final_call_brief?: FinalCallBrief | null
+}
+
+
+export interface LinkedEvidenceCard {
+  evidence_id: string
+  title: string
+  provider: string
+  source_family: string
+  observed_at: IsoDateTimeString
+  published_at: IsoDateTimeString | null
+  country_scope: CountryScope | string
+  country_name: string
+  url: string
+  freshness: string
+  summary: string
+}
+
+export interface CountryAnalystBrief {
+  country_code: CountryScope | string
+  country_name: string
+  analyst_label: string
+  visibility: 'visible' | 'hidden' | 'degraded' | string
+  degraded: boolean
+  degraded_reason: string | null
+  summary: string
+  evidence_refs: string[]
+  evidence_cards: LinkedEvidenceCard[]
+}
+
+export interface FinalCallAnalystRun {
+  id?: string | null
+  analyst_id?: string | null
+  label?: string | null
+  role?: RoleId | string | null
+  phase?: RuntimePhase | string | null
+  status?: string | null
+  mode?: string | null
+  provider?: string | null
+  model?: string | null
+  summary?: string | null
+  thesis?: string | null
+  evidence_refs?: string[]
+  evidence_ids?: string[]
+  message_id?: string | null
+  message_ids?: string[]
+  source_ids?: string[]
+}
+
+export interface FinalCallBriefProvenance {
+  generation_mode?: string | null
+  mode?: string | null
+  source?: string | null
+  model?: string | null
+  evidence_ids?: string[]
+  generated_by_stage?: Record<string, string | null> | string | null
+  source_ids?: string[]
+  source_claim_ids?: string[]
+  source_report_ids?: string[]
+  source_evidence_ids?: string[]
+  source_message_ids?: string[]
+  source_consequence_ids?: string[]
+  degraded_stages?: string[]
+  llm_active_stages?: string[]
+  llm_degraded_stages?: string[]
+  degraded_reason?: string | null
+  provider_by_stage?: Record<string, string | null>
+  llm_provider_by_stage?: Record<string, string | null>
+  model_by_stage?: Record<string, string | null>
+  llm_model_by_stage?: Record<string, string | null>
+  providers?: Record<string, string | null>
+  models?: Record<string, string | null>
+  [key: string]: JsonValue | undefined
+}
+
+export interface FinalCallBrief {
+  final_call?: string | null
+  macro_summary?: string | null
+  geopolitical_summary?: string | null
+  debate_summary?: string | null
+  generation_mode?: string | null
+  us_implication?: string | null
+  kr_implication?: string | null
+  top_risks?: string[]
+  evidence_cards?: LinkedEvidenceCard[]
+  country_analysts?: CountryAnalystBrief[]
+  analyst_runs?: FinalCallAnalystRun[]
+  provenance?: FinalCallBriefProvenance | null
 }
 
 export interface DebateConsequenceItem {
@@ -476,9 +570,12 @@ export interface GeoArc {
   source_country_code: string
   target_country_code: string
   relation_type: string
+  relationship_category?: SnapshotRelationshipCategory | string
+  channels?: string[]
   intensity: number
   summary: string
   evidence_refs: string[]
+  source_urls?: string[]
   message_ids: string[]
 }
 
@@ -503,6 +600,10 @@ export interface CountryBrief {
   evidence_refs: string[]
   consequence_ids: string[]
   message_ids: string[]
+  visibility?: string
+  degraded?: boolean
+  degraded_reason?: string | null
+  evidence_cards?: LinkedEvidenceCard[]
 }
 
 export interface DeltaItem {
@@ -525,6 +626,7 @@ export interface ArtifactsBundle {
   house_view: HouseView
   delta: DeltaItem[]
   house_report?: HouseReport | null
+  final_call?: FinalCallBrief | null
   debate_consequence_trace?: DebateConsequenceTrace | null
   geo_relationships?: GeoRelationships | null
   coverage?: CoverageSummary | null

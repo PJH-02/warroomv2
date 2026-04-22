@@ -41,28 +41,28 @@ test('createWarRoomApiClient encodes manual create, prepare, and run session req
 
   const created = await client.createSession({
     room_id: 'room-a',
-    session_id: 'session-a',
+    session_id: 'fixture-session',
     data_mode: 'demo',
     debate_mode: 'deterministic',
     metadata: { operator: 'test' },
   })
-  const prepared = await client.prepareSession('session-a', {
+  const prepared = await client.prepareSession('fixture-session', {
     data_mode: 'demo',
     debate_mode: 'deterministic',
   })
-  const run = await client.runSession('session-a', { attack_budget: 4 })
+  const run = await client.runSession('fixture-session', { attack_budget: 4 })
 
-  assert.equal(created.session_id, 'session-a')
-  assert.equal(prepared.snapshot.snapshot_id, 'session-a:snapshot')
+  assert.equal(created.session_id, 'fixture-session')
+  assert.equal(prepared.snapshot.snapshot_id, 'fixture-session:snapshot')
   assert.equal(run.session.status, 'completed')
   assert.equal(calls[0].url, 'http://war-room.local/api/sessions')
   assert.equal(calls[0].init.method, 'POST')
   assert.equal(JSON.parse(calls[0].init.body).metadata.operator, 'test')
   assert.equal(JSON.parse(calls[0].init.body).data_mode, 'demo')
   assert.equal(JSON.parse(calls[0].init.body).debate_mode, 'deterministic')
-  assert.equal(calls[1].url, 'http://war-room.local/api/sessions/session-a/prepare')
+  assert.equal(calls[1].url, 'http://war-room.local/api/sessions/fixture-session/prepare')
   assert.equal(JSON.parse(calls[1].init.body).data_mode, 'demo')
-  assert.equal(calls[2].url, 'http://war-room.local/api/sessions/session-a/run')
+  assert.equal(calls[2].url, 'http://war-room.local/api/sessions/fixture-session/run')
   assert.equal(JSON.parse(calls[2].init.body).attack_budget, 4)
 })
 
@@ -79,16 +79,68 @@ test('client builds typed query reads and artifact bundle responses', async () =
   })
 
   const sessions = await client.listSessions({ roomId: 'room-a', status: 'created' })
-  const bundle = await client.fetchArtifactsBundle('session-a')
+  const bundle = await client.fetchArtifactsBundle('fixture-session')
 
   assert.equal(calls[0], '/api/sessions?room_id=room-a&status=created')
   assert.equal(sessions[0].metadata.trigger, 'manual')
   assert.equal(bundle.debate_trace.messages[0].phase, 'macro_pre_read')
-  assert.equal(bundle.house_view.session_id, 'session-a')
+  assert.equal(bundle.house_view.session_id, 'fixture-session')
   assert.equal(bundle.house_report.title, 'House View First Report')
   assert.equal(bundle.geo_relationships.nodes[0].country_code, 'us')
   assert.equal(bundle.coverage.packet_status.US_PACKET, true)
   assert.equal(bundle.country_briefs[0].country_code, 'us')
+})
+
+test('client preserves final call brief debate and provenance fields', async () => {
+  const enrichedBundle = {
+    ...fixtureArtifactsBundle,
+    house_report: {
+      ...fixtureArtifactsBundle.house_report,
+      final_call_brief: {
+        ...fixtureArtifactsBundle.house_report.final_call_brief,
+        macro_summary: 'Macro summary from PM synthesis.',
+        geopolitical_summary: 'Geopolitical summary from debate context.',
+        debate_summary: 'Debate summary from attacks, rebuttals, and verdicts.',
+        analyst_runs: [
+          {
+            role: 'portfolio_manager',
+            phase: 'pm_synthesis',
+            mode: 'llm',
+            status: 'completed',
+            summary: 'PM synthesis reconciles the surviving claims.',
+            evidence_refs: ['us-rates', 'kr-fx'],
+            message_id: 'turn-7',
+            provider: 'primary',
+            model: 'glm-4.7-flash',
+            degraded_reason: null,
+          },
+        ],
+        provenance: {
+          generation_mode: 'llm_debate',
+          generated_by_stage: 'pm_synthesis',
+          source_message_ids: ['turn-7'],
+          source_claim_ids: ['claim-1'],
+          llm_active_stages: ['pm_synthesis'],
+          llm_degraded_stages: [],
+          llm_provider_by_stage: { pm_synthesis: 'primary' },
+          llm_model_by_stage: { pm_synthesis: 'glm-4.7-flash' },
+        },
+      },
+    },
+  }
+  const client = createWarRoomApiClient({
+    fetchFn: async () => jsonResponse(enrichedBundle),
+  })
+
+  const bundle = await client.fetchArtifactsBundle('fixture-session')
+  const brief = bundle.house_report.final_call_brief
+
+  assert.equal(brief.macro_summary, 'Macro summary from PM synthesis.')
+  assert.equal(brief.geopolitical_summary, 'Geopolitical summary from debate context.')
+  assert.equal(brief.debate_summary, 'Debate summary from attacks, rebuttals, and verdicts.')
+  assert.deepEqual(brief.analyst_runs[0].evidence_refs, ['us-rates', 'kr-fx'])
+  assert.equal(brief.provenance.generation_mode, 'llm_debate')
+  assert.deepEqual(brief.provenance.source_message_ids, ['turn-7'])
 })
 
 test('client raises typed API errors from backend envelopes', async () => {
@@ -133,7 +185,7 @@ test('SSE helpers parse replay streams and ignore keep-alive comments', () => {
   const events = parseWarRoomEventStream(stream)
 
   assert.equal(messages.length, 1)
-  assert.equal(messages[0].id, 'session-a:1')
+  assert.equal(messages[0].id, 'fixture-session:1')
   assert.equal(events[0].event_type, 'session_started')
 })
 
