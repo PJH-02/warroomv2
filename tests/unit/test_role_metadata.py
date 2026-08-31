@@ -12,6 +12,7 @@ def test_role_metadata_covers_current_roster_without_registry_service() -> None:
         PacketBucket.US,
         PacketBucket.GLOBAL_SPILLOVER,
     )
+    assert get_role_metadata(RoleId.REPORT_WRITER).expected_outputs == ("FinalReport",)
 
 
 def test_roles_for_phase_returns_opening_managers_only() -> None:
@@ -19,4 +20,5 @@ def test_roles_for_phase_returns_opening_managers_only() -> None:
 
     assert RoleId.US_EQUITY_MANAGER in opening_roles
     assert RoleId.KOREA_RATES_FX_MANAGER in opening_roles
+    assert RoleId.GEOPOLITICAL_ANALYST in opening_roles
     assert RoleId.MODERATOR not in opening_roles

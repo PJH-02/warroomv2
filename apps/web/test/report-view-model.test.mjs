@@ -67,3 +67,47 @@ test('final call brief view model preserves debate summaries, analyst runs, and 
   assert.equal(viewModel.provenance.generationMode.raw, 'llm_debate')
   assert.deepEqual(viewModel.provenance.sourceIds, ['claim-1', 'turn-1', 'turn-2'])
 })
+
+
+test('final call brief view model uses persisted analyst-run final_call_brief without legacy fallback collapse', () => {
+  const analystBundle = {
+    ...fixtureArtifactsBundle,
+    house_report: {
+      ...fixtureArtifactsBundle.house_report,
+      final_call_brief: {
+        final_call: 'Executive summary',
+        macro_summary: 'Macro section',
+        geopolitical_summary: 'Geopolitical section',
+        debate_summary: 'Critic section',
+        generation_mode: 'llm_debate',
+        us_implication: '미국 시사점: Macro section',
+        kr_implication: '한국 시사점: Geopolitical section',
+        top_risks: ['Policy'],
+        evidence_cards: [],
+        country_analysts: [],
+        analyst_runs: [],
+        provenance: {
+          generation_mode: 'llm_debate',
+          generated_by_stage: 'report_writer',
+          source_message_ids: [],
+          source_claim_ids: [],
+          llm_active_stages: ['iterative_debate', 'report_writer'],
+          llm_degraded_stages: [],
+          llm_provider_by_stage: {},
+          llm_model_by_stage: {},
+        },
+      },
+    },
+  }
+
+  const viewModel = buildFinalCallBriefViewModel(analystBundle.house_report, analystBundle)
+
+  assert.equal(viewModel.macroSummary.body, 'Macro section')
+  assert.equal(viewModel.geopoliticalSummary.body, 'Geopolitical section')
+  assert.equal(viewModel.debateSummary.body, 'Critic section')
+  assert.deepEqual(viewModel.fallbackNotes, [
+    'analyst_runs missing; showing debate_trace turns when available.',
+    'evidence_cards missing; rebuilt cards from evidence_refs.',
+    'country_analysts missing; rebuilt country analyst cards from country_briefs/evidence.',
+  ])
+})

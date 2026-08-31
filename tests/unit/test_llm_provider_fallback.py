@@ -86,7 +86,7 @@ def test_primary_rate_limit_falls_back_to_nvidia() -> None:
     assert headers["authorization"] == "Bearer nvidia-key"
 
 
-def test_primary_auth_failure_does_not_fallback() -> None:
+def test_primary_auth_failure_falls_back_to_nvidia() -> None:
     calls: list[dict[str, object]] = []
     client = make_client(
         calls,
@@ -99,13 +99,12 @@ def test_primary_auth_failure_does_not_fallback() -> None:
         ),
     )
 
-    with pytest.raises(LLMClientError) as excinfo:
-        client.generate_text("prompt", tier=ModelTier.LOW_COST)
+    response = client.generate_text("prompt", tier=ModelTier.LOW_COST)
 
-    assert len(calls) == 1
-    assert excinfo.value.reason_code == "auth_failed"
-    assert "primary-key" not in str(excinfo.value)
-    assert "nvidia-key" not in str(excinfo.value)
+    assert len(calls) == 2
+    assert response.provider == "nvidia"
+    assert response.model == "nv-low"
+    assert calls[1]["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
 
 
 def test_primary_timeout_falls_back_to_nvidia() -> None:
@@ -117,3 +116,41 @@ def test_primary_timeout_falls_back_to_nvidia() -> None:
     assert len(calls) == 2
     assert response.provider == "nvidia"
     assert response.model == "nv-low"
+
+
+def test_all_provider_failures_are_sanitized_and_aggregated() -> None:
+    calls: list[dict[str, object]] = []
+
+    def transport(request: Request, timeout: float) -> bytes:
+        payload = json.loads(cast(bytes, request.data or b"{}"))
+        calls.append({"url": request.full_url, "payload": payload, "timeout": timeout})
+        code = 401 if len(calls) == 1 else 410
+        raise HTTPError(
+            url=request.full_url,
+            code=code,
+            msg="failed",
+            hdrs=Message(),
+            fp=None,
+        )
+
+    client = GenerativeLanguageClient(
+        ModelRouter(
+            ModelRouterConfig(
+                low_cost_model="glm-low",
+                api_key="primary-key",
+                nvda_api_key="nvidia-key",
+                nvda_low_cost_model="nv-low",
+            )
+        ),
+        transport=transport,
+    )
+
+    with pytest.raises(LLMClientError) as excinfo:
+        client.generate_text("prompt", tier=ModelTier.LOW_COST)
+
+    assert len(calls) == 2
+    assert excinfo.value.reason_code == "http_error"
+    assert "primary=auth_failed" in str(excinfo.value)
+    assert "nvidia=http_error" in str(excinfo.value)
+    assert "primary-key" not in str(excinfo.value)
+    assert "nvidia-key" not in str(excinfo.value)

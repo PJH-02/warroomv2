@@ -6,9 +6,13 @@ import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from io import BytesIO
 from typing import Any, cast
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+import requests  # type: ignore[import-untyped]
+from requests import RequestException
 
 from warroom.llm.model_router import ModelRouter, ModelRouterConfig, ModelTier
 
@@ -69,6 +73,7 @@ class GenerativeLanguageClient:
         tier: ModelTier = ModelTier.LOW_COST,
         system_instruction: str | None = None,
         response_mime_type: str = "application/json",
+        max_tokens: int | None = None,
     ) -> LLMResponse:
         providers = self._provider_attempts(tier)
         if not providers:
@@ -78,8 +83,7 @@ class GenerativeLanguageClient:
                 retryable=False,
             )
 
-        first_error: LLMClientError | None = None
-        last_error: LLMClientError | None = None
+        provider_errors: list[tuple[LLMProvider, LLMClientError]] = []
         for provider, model, api_key, base_url in providers:
             try:
                 response = self._generate_with_provider(
@@ -91,22 +95,20 @@ class GenerativeLanguageClient:
                     model=model,
                     api_key=api_key,
                     base_url=base_url,
+                    max_tokens=max_tokens,
                 )
             except LLMClientError as exc:
-                first_error = first_error or exc
-                last_error = exc
-                if provider == LLMProvider.PRIMARY and exc.retryable:
+                provider_errors.append((provider, exc))
+                if len(provider_errors) < len(providers):
                     continue
-                raise exc
+                if len(provider_errors) == 1:
+                    raise exc
+                raise _combined_provider_error(provider_errors) from exc
             self.last_response = response
             return response
 
-        if last_error is not None:
-            raise LLMClientError(
-                f"LLM fallback providers failed: {last_error.reason_code}",
-                reason_code=last_error.reason_code,
-                retryable=last_error.retryable,
-            ) from first_error
+        if provider_errors:
+            raise _combined_provider_error(provider_errors) from provider_errors[-1][1]
         raise LLMClientError("No LLM provider was available", reason_code="missing_api_key")
 
     def _provider_attempts(self, tier: ModelTier) -> list[tuple[LLMProvider, str, str, str]]:
@@ -143,8 +145,8 @@ class GenerativeLanguageClient:
         model: str,
         api_key: str,
         base_url: str,
+        max_tokens: int | None,
     ) -> LLMResponse:
-        del tier
         messages: list[dict[str, str]] = []
         if system_instruction:
             messages.append({"role": "system", "content": system_instruction})
@@ -152,8 +154,14 @@ class GenerativeLanguageClient:
         payload: dict[str, object] = {
             "model": model,
             "messages": messages,
+            "max_tokens": max_tokens or self._max_tokens_for_tier(tier),
+            "temperature": self.config.temperature,
         }
-        if response_mime_type == "application/json":
+        if provider is LLMProvider.PRIMARY and self.config.disable_primary_thinking:
+            payload["thinking"] = {"type": "disabled"}
+        if response_mime_type == "application/json" and _provider_supports_json_response_format(
+            provider, self.config
+        ):
             payload["response_format"] = {"type": "json_object"}
 
         request = Request(
@@ -195,6 +203,17 @@ class GenerativeLanguageClient:
                 reason_code=reason_code,
                 retryable=True,
             ) from exc
+        except RequestException as exc:
+            timed_out = (
+                "timeout" in exc.__class__.__name__.lower()
+                or "timed out" in str(exc).lower()
+            )
+            reason_code = "timeout" if timed_out else "network_error"
+            raise LLMClientError(
+                f"LLM provider {provider.value} failed: {exc}",
+                reason_code=reason_code,
+                retryable=True,
+            ) from exc
 
         try:
             raw = json.loads(raw_bytes.decode("utf-8"))
@@ -215,10 +234,35 @@ class GenerativeLanguageClient:
     def _endpoint(self, base_url: str | None = None) -> str:
         return f"{(base_url or self.config.base_url).rstrip('/')}/chat/completions"
 
-    @staticmethod
-    def _default_transport(request: Request, timeout_seconds: float) -> bytes:
-        with urlopen(request, timeout=timeout_seconds) as response:  # noqa: S310 - configured HTTPS URL
-            return cast(bytes, response.read())
+    def _max_tokens_for_tier(self, tier: ModelTier) -> int:
+        if tier is ModelTier.SYNTHESIS:
+            return int(self.config.synthesis_max_tokens)
+        return int(self.config.low_cost_max_tokens)
+
+    def _default_transport(self, request: Request, timeout_seconds: float) -> bytes:
+        if requests is None:  # pragma: no cover - requests is a runtime dependency
+            with urlopen(request, timeout=timeout_seconds) as response:  # noqa: S310
+                return cast(bytes, response.read())
+        session = requests.Session()
+        session.trust_env = False
+        response = session.request(
+            request.get_method(),
+            request.full_url,
+            data=request.data,
+            headers=dict(request.header_items()),
+            timeout=(min(self.config.connect_timeout_seconds, timeout_seconds), timeout_seconds),
+        )
+        status_code = cast(int, response.status_code)
+        content = cast(bytes, response.content)
+        if status_code >= 400:
+            raise HTTPError(
+                request.full_url,
+                status_code,
+                cast(str, response.reason),
+                response.headers,
+                BytesIO(content),
+            )
+        return content
 
 
 def _extract_text(payload: Mapping[str, Any]) -> str:
@@ -267,3 +311,25 @@ def _safe_error_detail(exc: HTTPError) -> str:
         return "<unavailable>"
     # Avoid propagating verbose provider payloads that may echo request metadata.
     return detail[:500].replace("Authorization", "[redacted]")
+
+
+def _provider_supports_json_response_format(
+    provider: LLMProvider, config: ModelRouterConfig
+) -> bool:
+    if provider is LLMProvider.NVIDIA:
+        return bool(config.nvda_response_format_json)
+    return bool(config.response_format_json)
+
+
+def _combined_provider_error(errors: list[tuple[LLMProvider, LLMClientError]]) -> LLMClientError:
+    summary = "; ".join(
+        f"{provider.value}={error.reason_code}" for provider, error in errors
+    )
+    retryable = any(error.retryable for _, error in errors)
+    last_reason = errors[-1][1].reason_code if errors else "unknown"
+    return LLMClientError(
+        f"All configured LLM providers failed ({summary}). "
+        "See prior provider detail in run metadata; no API keys are included.",
+        reason_code=last_reason,
+        retryable=retryable,
+    )

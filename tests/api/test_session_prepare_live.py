@@ -86,8 +86,12 @@ def test_prepare_live_route_uses_backend_snapshot_service(
         "fred",
         "ecos",
         "kosis",
-        "gdelt",
         "yfinance",
+    }
+    assert set(payload["session"]["metadata"]["collector_sources_used"]) & {
+        "gdelt",
+        "naver_news",
+        "rss",
     }
     assert payload["snapshot"]["session_id"] == "session-live"
 

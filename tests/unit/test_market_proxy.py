@@ -42,6 +42,22 @@ def test_market_proxy_falls_back_to_csv_fixture() -> None:
     assert evidence.source_url == "file:///fixtures/EWY.csv"
 
 
+def test_market_proxy_allows_fx_symbols() -> None:
+    evidence = fetch_market_proxy(
+        "KRW=X",
+        price_fetcher=lambda symbol: {
+            "symbol": symbol,
+            "close": 1425.5,
+            "observed_at": "2026-04-09T00:00:00",
+            "source_url": "https://finance.yahoo.com/quote/KRW=X",
+        },
+    )
+
+    assert evidence.country_scope is CountryScope.KR
+    assert evidence.semantic_key == "krw=x"
+    assert evidence.title == "KRW=X market proxy"
+
+
 def test_market_proxy_rejects_ewz() -> None:
     with pytest.raises(ValueError, match="EWZ is forbidden"):
         fetch_market_proxy(

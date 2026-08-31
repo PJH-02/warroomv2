@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { SessionControls } from './components/WarRoomPanels'
-import { MacroFeedPanel } from './components/MacroFeedPanel'
 import { ExportPanel } from './components/ExportPanel'
 import { RelationshipGlobe3D } from './components/RelationshipGlobe3D'
 import { AnalystDebatePanel } from './components/AnalystDebatePanel'
@@ -16,9 +15,9 @@ import type {
   SnapshotSummary,
 } from './contracts'
 import { describeManualSessionError } from './manualSession'
+import { getPrimaryAnalystRunConfigIssue, resolveDataMode, resolveDebateMode } from './runMode'
 import type {
   ArtifactBundle,
-  SessionEvent,
   SessionRecord,
   SessionStatus,
 } from './viewModels/sessionViewModel'
@@ -30,15 +29,10 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 const apiClient = createWarRoomApiClient({ baseUrl: API_BASE_URL })
 const DEFAULT_DATA_MODE: DataMode = resolveDataMode(import.meta.env.VITE_WARROOM_DATA_MODE)
 const DEFAULT_DEBATE_MODE: DebateMode = resolveDebateMode(import.meta.env.VITE_WARROOM_DEBATE_MODE)
-const DEFAULT_LLM_ROLLOUT_STAGE: 'one_analyst' | 'full' = resolveLlmRolloutStage(
-  import.meta.env.VITE_WARROOM_LLM_ROLLOUT_STAGE,
-)
-
 type SnapshotLoadState = 'loading' | 'ready' | 'missing' | 'failed'
 
 export default function App() {
   const [session, setSession] = useState<SessionRecord | null>(null)
-  const [events, setEvents] = useState<SessionEvent[]>([])
   const [artifactBundle, setArtifactBundle] = useState<ArtifactBundle | null>(null)
   const [status, setStatus] = useState<SessionStatus | 'idle'>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -106,43 +100,33 @@ export default function App() {
     }
   }
 
+  const primaryRunConfigIssue = getPrimaryAnalystRunConfigIssue(DEFAULT_DATA_MODE, DEFAULT_DEBATE_MODE)
+
   async function startManualSession() {
     setError(null)
-    setEvents([])
     setArtifactBundle(null)
     setStatus('created')
     setActiveTab('map')
 
-    let eventSource: EventSource | null = null
     let sessionId: string | null = null
     try {
-      const created = await createSession()
-      sessionId = created.session_id
-      setSession(created)
-      setStatus(created.status)
-
-      eventSource = streamSessionEvents(created.session_id, (event) => {
-        setEvents((current) => mergeEvents(current, [event]))
-        setStatus(event.status)
-      })
+      if (primaryRunConfigIssue) {
+        throw new Error(primaryRunConfigIssue)
+      }
 
       setStatus('running')
-      const prepared = await prepareSession(created.session_id)
-      setSession(prepared.session)
-      await loadLatestSnapshotDashboard()
-      const runResult = await runSession(created.session_id)
+      const runResult = await runBackendAnalystDebate()
+      sessionId = runResult.session.session_id
       setSession(runResult.session)
       setStatus(runResult.session.status)
-      setEvents((current) => mergeEvents(current, runResult.events))
+      await loadLatestSnapshotDashboard()
 
-      const bundle = await fetchArtifactsBundle(created.session_id)
+      const bundle = await fetchArtifactsBundle(runResult.session.session_id)
       setArtifactBundle(bundle)
       setActiveTab('brief')
     } catch (unknownError) {
       setError(describeManualSessionError(unknownError, sessionId))
       setStatus('failed')
-    } finally {
-      eventSource?.close()
     }
   }
 
@@ -154,6 +138,7 @@ export default function App() {
         error={error}
         defaultDataMode={DEFAULT_DATA_MODE}
         defaultDebateMode={DEFAULT_DEBATE_MODE}
+        primaryRunConfigIssue={primaryRunConfigIssue}
         onStart={startManualSession}
       />
 
@@ -185,7 +170,12 @@ export default function App() {
         ) : null}
 
         {activeTab === 'brief' ? (
-          <FinalCallBriefPanel brief={finalBrief} />
+          <>
+            <FinalCallBriefPanel brief={finalBrief} />
+            {artifactBundle?.summary_markdown ? (
+              <ExportPanel exportText={artifactBundle.summary_markdown} />
+            ) : null}
+          </>
         ) : null}
 
         {activeTab === 'process' ? (
@@ -328,96 +318,16 @@ function SnapshotMetadataDetail({
   )
 }
 
-function createSession(): Promise<SessionRecord> {
-  return apiClient.createSession({
-    room_id: 'macro-room',
+function runBackendAnalystDebate() {
+  return apiClient.runAnalystDebate({
     data_mode: DEFAULT_DATA_MODE,
     debate_mode: DEFAULT_DEBATE_MODE,
-    metadata: {
-      operator: 'frontend',
-      ...(DEFAULT_DEBATE_MODE === 'llm'
-        ? { llm_rollout_stage: DEFAULT_LLM_ROLLOUT_STAGE }
-        : {}),
-    },
+    max_rounds: 3,
   })
-}
-
-function runSession(sessionId: string) {
-  return apiClient.runSession(sessionId, { attack_budget: 4 })
-}
-
-function prepareSession(sessionId: string) {
-  return apiClient.prepareSession(sessionId, {
-    data_mode: DEFAULT_DATA_MODE,
-    debate_mode: DEFAULT_DEBATE_MODE,
-  })
-}
-
-function resolveDataMode(value: string | undefined): DataMode {
-  return value === 'live' ? 'live' : 'demo'
-}
-
-function resolveDebateMode(value: string | undefined): DebateMode {
-  return value === 'llm' ? 'llm' : 'deterministic'
-}
-
-function resolveLlmRolloutStage(value: string | undefined): 'one_analyst' | 'full' {
-  return value === 'one_analyst' ? 'one_analyst' : 'full'
 }
 
 function fetchArtifactsBundle(sessionId: string): Promise<ArtifactBundle> {
   return apiClient.fetchArtifactsBundle(sessionId)
-}
-
-function streamSessionEvents(
-  sessionId: string,
-  onEvent: (event: SessionEvent) => void,
-): EventSource | null {
-  if (typeof EventSource === 'undefined') {
-    return null
-  }
-
-  const source = new EventSource(`${API_BASE_URL}/api/sessions/${sessionId}/events`)
-  const eventTypes = [
-    'session_started',
-    'live_collection_started',
-    'live_collection_completed',
-    'snapshot_prepared',
-    'snapshot_built',
-    'regime_brief_completed',
-    'openings_completed',
-    'challenge_assignments_completed',
-    'attacks_completed',
-    'rebuttals_completed',
-    'risk_review_completed',
-    'verdicts_completed',
-    'house_view_completed',
-    'debate_trace_derived',
-    'geo_projection_built',
-    'house_report_built',
-    'checkpoint_saved',
-    'session_completed',
-  ]
-
-  for (const eventType of eventTypes) {
-    source.addEventListener(eventType, (event) => {
-      onEvent(JSON.parse(event.data) as SessionEvent)
-    })
-  }
-
-  source.onerror = () => {
-    source.close()
-  }
-
-  return source
-}
-
-function mergeEvents(current: SessionEvent[], incoming: SessionEvent[]): SessionEvent[] {
-  const byId = new Map(current.map((event) => [event.event_id, event]))
-  for (const event of incoming) {
-    byId.set(event.event_id, event)
-  }
-  return [...byId.values()].sort((left, right) => left.sequence - right.sequence)
 }
 
 type CountryCardsPanelProps = {

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from apps.api.main import create_app
 
 
-def test_frontend_demo_snapshot_runs_end_to_end(tmp_path: Path) -> None:
+def test_legacy_frontend_demo_snapshot_session_flow_still_runs_end_to_end(tmp_path: Path) -> None:
     client = TestClient(
         create_app(
             database_path=tmp_path / 'metadata.sqlite3',
@@ -49,3 +49,47 @@ def test_frontend_demo_snapshot_runs_end_to_end(tmp_path: Path) -> None:
     assert bundle['geo_relationships']['nodes']
     assert bundle['coverage']['packet_status']['US_PACKET'] is True
     assert bundle['country_briefs']
+
+
+from tests.api.test_analyst_runs import FakeLLM, FakeLLMFactory, FakePreparationService
+from warroom.services.analyst_run_service import AnalystRunService
+from warroom.storage import FileSystemArtifactStore, SQLiteStore
+
+
+def test_frontend_primary_analyst_run_returns_summary_markdown_bundle(tmp_path: Path) -> None:
+    metadata_store = SQLiteStore(tmp_path / "metadata.sqlite3")
+    artifact_store = FileSystemArtifactStore(tmp_path / "artifacts")
+    service = AnalystRunService(
+        metadata_store,
+        artifact_store,
+        FakePreparationService(),
+        FakeLLM({}),
+        llm_client_factory=FakeLLMFactory(),
+    )
+    client = TestClient(
+        create_app(
+            database_path=tmp_path / 'metadata.sqlite3',
+            artifact_root=tmp_path / 'artifacts',
+            analyst_run_service=service,
+        )
+    )
+
+    response = client.post('/api/analyst-runs', json={'session_id': 'frontend-primary'})
+    assert response.status_code == 200
+
+    payload = response.json()
+    assert 'frontend-primary/summary.md' in payload['artifact_refs']
+
+    bundle_response = client.get('/api/sessions/frontend-primary/artifacts')
+    assert bundle_response.status_code == 200
+    bundle = bundle_response.json()
+    assert bundle['final_report']['title'] == 'market report'
+    assert bundle['summary_markdown'].startswith('# market report')
+    assert bundle['house_report']['kr_view'] == 'geo'
+    assert bundle['house_report']['spillover_interpretation'] == 'summary'
+    assert bundle['house_view']['kr_view'] == 'geo'
+    assert bundle['house_view']['spillover_interpretation'] == 'summary'
+    assert bundle['house_report']['final_call_brief']['macro_summary'] == 'macro'
+    assert bundle['house_report']['final_call_brief']['geopolitical_summary'] == 'geo'
+    assert bundle['house_report']['final_call_brief']['debate_summary'] == 'critic'
+    assert bundle['house_report']['final_call_brief']['provenance']['generation_mode'] == 'llm_debate'

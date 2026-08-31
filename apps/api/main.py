@@ -9,12 +9,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from warroom.llm.client import GenerativeLanguageClient
+from warroom.services.analyst_run_service import AnalystRunService
 from warroom.services.session_preparation import SnapshotPreparationService
 from warroom.services.session_runner import SessionRunner
 from warroom.storage import FileSystemArtifactStore, SQLiteStore
 
-from .routes import artifacts, events, sessions, snapshots
+from .routes import analyst_runs, artifacts, events, sessions, snapshots
 from .routes.dependencies import (
+    get_analyst_run_service,
     get_event_log,
     get_llm_client,
     get_session_runner,
@@ -32,6 +34,7 @@ def create_app(
     event_log: EventLog | None = None,
     snapshot_preparation_service: SnapshotPreparationService | None = None,
     llm_client: GenerativeLanguageClient | None = None,
+    analyst_run_service: AnalystRunService | None = None,
 ) -> FastAPI:
     """Create an API app with concrete local storage-backed services."""
 
@@ -46,10 +49,18 @@ def create_app(
     resolved_snapshot_preparation_service = (
         snapshot_preparation_service or SnapshotPreparationService()
     )
+    resolved_analyst_run_service = analyst_run_service or AnalystRunService(
+        resolved_runner.metadata_store,
+        resolved_runner.artifact_store,
+        resolved_snapshot_preparation_service,
+        resolved_llm_client,
+        llm_client_factory=None if llm_client is not None else GenerativeLanguageClient,
+    )
     app.state.session_runner = resolved_runner
     app.state.event_log = resolved_event_log
     app.state.snapshot_preparation_service = resolved_snapshot_preparation_service
     app.state.llm_client = resolved_llm_client
+    app.state.analyst_run_service = resolved_analyst_run_service
 
     app.dependency_overrides[get_session_runner] = lambda: resolved_runner
     app.dependency_overrides[get_event_log] = lambda: resolved_event_log
@@ -58,7 +69,9 @@ def create_app(
         lambda: resolved_snapshot_preparation_service
     )
     app.dependency_overrides[get_llm_client] = lambda: resolved_llm_client
+    app.dependency_overrides[get_analyst_run_service] = lambda: resolved_analyst_run_service
 
+    app.include_router(analyst_runs.router)
     app.include_router(sessions.router)
     app.include_router(artifacts.router)
     app.include_router(events.router)

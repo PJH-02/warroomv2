@@ -1,5 +1,7 @@
 import type {
   ApiErrorEnvelope,
+  AnalystRunRequest,
+  AnalystRunResponse,
   ArtifactsBundle,
   Attack,
   ChallengeAssignment,
@@ -136,6 +138,15 @@ export function createWarRoomApiClient(options: WarRoomApiClientOptions = {}) {
         fetcher,
         init: jsonInit('POST', request),
         validate: ensureRunSessionResponse,
+      })
+    },
+
+    runAnalystDebate(request: AnalystRunRequest): Promise<AnalystRunResponse> {
+      return requestJson('/api/analyst-runs', {
+        baseUrl,
+        fetcher,
+        init: jsonInit('POST', request),
+        validate: ensureAnalystRunResponse,
       })
     },
 
@@ -371,6 +382,19 @@ function ensureRunSessionResponse(value: unknown): RunSessionResponse {
   return record as unknown as RunSessionResponse
 }
 
+function ensureAnalystRunResponse(value: unknown): AnalystRunResponse {
+  const record = ensureRecord(value, 'analyst run response')
+  ensureSession(record.session)
+  ensureArray(record.artifact_refs, 'analystRun.artifact_refs').forEach((item, index) =>
+    ensureString(item, `analystRun.artifact_refs[${index}]`),
+  )
+  ensureRecord(record.final_report, 'analystRun.final_report')
+  ensureNumber(record.debate_rounds, 'analystRun.debate_rounds')
+  ensureNumber(record.final_round_index, 'analystRun.final_round_index')
+  ensureString(record.stopped_reason, 'analystRun.stopped_reason')
+  return record as unknown as AnalystRunResponse
+}
+
 function ensurePrepareSessionResponse(value: unknown): PrepareSessionResponse {
   const record = ensureRecord(value, 'prepare session response')
   ensureSession(record.session)
@@ -435,6 +459,12 @@ function ensureArtifactsBundle(value: unknown): ArtifactsBundle {
   }
   if (record.country_briefs != null) {
     ensureArray(record.country_briefs, 'artifacts.country_briefs')
+  }
+  if (record.final_report != null) {
+    ensureRecord(record.final_report, 'artifacts.final_report')
+  }
+  if (record.summary_markdown != null) {
+    ensureString(record.summary_markdown, 'artifacts.summary_markdown')
   }
   return record as unknown as ArtifactsBundle
 }

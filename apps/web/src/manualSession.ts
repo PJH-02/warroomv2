@@ -3,7 +3,7 @@ import { WarRoomApiError } from './api/client.js'
 export function describeManualSessionError(error: unknown, sessionId: string | null = null): string {
   const troubleshooting = [
     'If you are using Docker, rebuild and restart the container so the running image matches the current code.',
-    'Then reload the page and try Start manual session again.',
+    'Then reload the page and try Start analyst run again.',
   ].join(' ')
 
   if (error instanceof WarRoomApiError) {

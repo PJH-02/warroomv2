@@ -89,6 +89,10 @@ def test_role_and_action_enums_match_spec_contract() -> None:
         "risk_manager",
         "arbiter",
         "portfolio_manager",
+        "macro_analyst",
+        "geopolitical_analyst",
+        "critic",
+        "report_writer",
     }
     assert _values(Stance) == {
         "bullish",

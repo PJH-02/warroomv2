@@ -78,6 +78,11 @@ docs/         보조 문서
 
 ```env
 WARROOM_LLM_API_KEY=your-real-key
+# Optional NVIDIA fallback. Do not use the old EOL Llama 3.0 model IDs.
+NVDA_LLM_API_KEY=your-nvidia-key
+NVDA_LOW_COST_MODEL=z-ai/glm5
+NVDA_SYNTHESIS_MODEL=moonshotai/kimi-k2.5
+NVDA_RESPONSE_FORMAT_JSON=0
 ```
 
 나쁜 예:
@@ -97,11 +102,12 @@ WARROOM_LLM_API_KEY=...
 # 또는 ZAI_API_KEY=...
 ```
 
-프런트엔드 기본 모드는 선택 사항입니다.
+프런트엔드 primary analyst run 기본값입니다.
 
 ```env
 VITE_WARROOM_DATA_MODE=live
 VITE_WARROOM_DEBATE_MODE=llm
+VITE_WARROOM_LLM_ROLLOUT_STAGE=full
 ```
 
 GDELT/뉴스 기본값:
@@ -196,9 +202,14 @@ VITE_API_BASE_URL=http://127.0.0.1:8000 pnpm -C apps/web dev
 
 ### LLM 동작
 - 현재 LLM 경로는 direct HTTP integration을 사용합니다.
-- 기본 저비용 모델은 다음과 같습니다.
+- Z.AI 호환 credential(`WARROOM_LLM_API_KEY` 또는 `ZAI_API_KEY`)을 항상 먼저 시도합니다.
+- primary가 실패하고 `NVDA_LLM_API_KEY`가 있으면 NVIDIA fallback을 시도합니다.
+- 기본 Z.AI 비용 제어 모델은 다음과 같습니다.
   - `glm-4.5-flash`
   - `glm-4.7-flash`
+- 기본 NVIDIA fallback 모델은 현재 configurable NIM ID입니다.
+  - low-cost: `z-ai/glm5`
+  - synthesis: `moonshotai/kimi-k2.5`
 - regime-brief LLM 단계가 실패하면 현재 앱은:
   - **deterministic fallback-and-continue**
   - explicit degraded metadata/event reporting
@@ -258,9 +269,32 @@ mypy src apps/api tests
 - `.env`에서 `=` 주변에 공백이 없는지
 - 키 줄 끝에 인라인 주석이 없는지
 - `WARROOM_LLM_API_KEY` 또는 `ZAI_API_KEY` 중 하나를 쓰는지
+- NVIDIA fallback을 쓴다면 EOL된 `meta/llama3-8b-instruct`, `meta/llama3-70b-instruct` 대신 현재 사용 가능한 `NVDA_LOW_COST_MODEL`, `NVDA_SYNTHESIS_MODEL`을 쓰는지
 
 ### 수동 세션 타임아웃
 regime-brief LLM 단계가 타임아웃될 수 있습니다. 현재 앱은 deterministic fallback으로 degraded 상태를 기록하면서 계속 진행해야 합니다.
+
+
+### GDELT BigQuery 인증
+
+`WARROOM_GDELT_BIGQUERY_PROJECT_ID`는 프로젝트/과금 ID일 뿐입니다. BigQuery client 인증에는 Google Application Default Credentials(ADC)가 필요하며 API key 방식이 아닙니다.
+
+로컬/WSL:
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project "$WARROOM_GDELT_BIGQUERY_PROJECT_ID"
+gcloud auth application-default print-access-token >/dev/null
+```
+
+Docker에서는 ADC 디렉터리를 컨테이너에 read-only로 mount해야 합니다. Windows Docker Desktop compose는 `${APPDATA}/gcloud:/root/.config/gcloud:ro`를 사용하고, WSL/Linux 직접 실행은 보통 다음 형태를 사용합니다.
+
+```yaml
+volumes:
+  - ~/.config/gcloud:/root/.config/gcloud:ro
+```
+
+서비스 계정을 쓰는 경우 JSON 파일을 read-only로 mount하고 `GOOGLE_APPLICATION_CREDENTIALS`를 컨테이너 내부 경로로 지정하세요.
 
 ### 라이브 데이터가 부분적으로만 보일 때
 일부 무료 소스가 degraded 또는 provisional 상태일 가능성이 큽니다. 전체 실패로 가정하지 말고 최신 스냅샷 요약 / source-health 정보를 확인하세요.

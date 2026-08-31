@@ -78,6 +78,11 @@ Good:
 
 ```env
 WARROOM_LLM_API_KEY=your-real-key
+# Optional NVIDIA fallback. Do not use the old EOL Llama 3.0 model IDs.
+NVDA_LLM_API_KEY=your-nvidia-key
+NVDA_LOW_COST_MODEL=z-ai/glm5
+NVDA_SYNTHESIS_MODEL=moonshotai/kimi-k2.5
+NVDA_RESPONSE_FORMAT_JSON=0
 ```
 
 Bad:
@@ -97,11 +102,12 @@ WARROOM_LLM_API_KEY=...
 # or ZAI_API_KEY=...
 ```
 
-Frontend mode defaults are optional:
+Frontend primary analyst-run defaults:
 
 ```env
 VITE_WARROOM_DATA_MODE=live
 VITE_WARROOM_DEBATE_MODE=llm
+VITE_WARROOM_LLM_ROLLOUT_STAGE=full
 ```
 
 GDELT/news defaults:
@@ -195,10 +201,15 @@ VITE_API_BASE_URL=http://127.0.0.1:8000 pnpm -C apps/web dev
 ## Current behavior notes
 
 ### LLM behavior
-- Direct HTTP integration is used for the current LLM path
-- default low-cost models remain:
+- Direct HTTP integration is used for the current LLM path.
+- Z.AI-compatible credentials (`WARROOM_LLM_API_KEY` or `ZAI_API_KEY`) are attempted first.
+- NVIDIA (`NVDA_LLM_API_KEY`) is fallback if the primary provider fails.
+- default Z.AI cost-controlled models remain:
   - `glm-4.5-flash`
   - `glm-4.7-flash`
+- default NVIDIA fallback models are current configurable NIM IDs:
+  - low-cost: `z-ai/glm5`
+  - synthesis: `moonshotai/kimi-k2.5`
 - if the regime-brief LLM stage fails, the workflow now uses:
   - **deterministic fallback-and-continue**
   - explicit degraded metadata/event reporting
@@ -260,6 +271,34 @@ Check:
 
 ### Manual session fails with timeout
 The regime-brief LLM step may time out. The current app should degrade to deterministic fallback and continue, while marking the run as degraded.
+
+
+### GDELT BigQuery authentication
+
+`WARROOM_GDELT_BIGQUERY_PROJECT_ID` is only the billing/project id. BigQuery still needs Google Application Default Credentials (ADC); API keys are not used for BigQuery client auth.
+
+Local host/WSL setup:
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project "$WARROOM_GDELT_BIGQUERY_PROJECT_ID"
+gcloud auth application-default print-access-token >/dev/null
+```
+
+Docker setup: mount the ADC directory into the container. Compose already mounts `${APPDATA}/gcloud:/root/.config/gcloud:ro` for Docker Desktop on Windows. For WSL/Linux, use the equivalent host path, for example:
+
+```yaml
+volumes:
+  - ~/.config/gcloud:/root/.config/gcloud:ro
+```
+
+Service-account alternative:
+
+```bash
+export GOOGLE_APPLICATION_CREDENTIALS=/absolute/path/service-account.json
+```
+
+Then mount that JSON file read-only into Docker and pass `GOOGLE_APPLICATION_CREDENTIALS` pointing at the in-container path.
 
 ### Live data looks partial
 That usually means one or more free sources are degraded or provisional. Check the latest snapshot summary/source-health output instead of assuming total failure.

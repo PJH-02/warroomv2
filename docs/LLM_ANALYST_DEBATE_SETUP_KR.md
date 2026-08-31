@@ -39,18 +39,20 @@ WARROOM_LOW_COST_MODEL=glm-4.5-flash
 WARROOM_SYNTHESIS_MODEL=glm-4.7-flash
 ```
 
-### 2.2 NVIDIA fallback만 사용하는 경우
+### 2.2 NVIDIA fallback 설정
 
-Primary key 없이 NVIDIA provider만 쓸 수도 있습니다.
+기본 순서는 Z.AI primary → NVIDIA fallback 입니다. Primary key 없이 NVIDIA provider만 쓸 수도 있습니다.
 
 ```bash
 NVDA_LLM_API_KEY=your-nvidia-api-key
 NVDA_LLM_BASE_URL=https://integrate.api.nvidia.com/v1
-NVDA_LOW_COST_MODEL=meta/llama3-8b-instruct
-NVDA_SYNTHESIS_MODEL=meta/llama3-70b-instruct
+NVDA_LOW_COST_MODEL=z-ai/glm5
+NVDA_SYNTHESIS_MODEL=moonshotai/kimi-k2.5
+# 선택한 NVIDIA NIM이 OpenAI response_format json_object를 지원할 때만 1로 설정
+NVDA_RESPONSE_FORMAT_JSON=0
 ```
 
-현재 prepare route는 `WARROOM_LLM_API_KEY`, `ZAI_API_KEY`, `NVDA_LLM_API_KEY` 중 하나라도 있으면 `debate_mode=llm` 준비를 허용합니다.
+현재 prepare route는 `WARROOM_LLM_API_KEY`, `ZAI_API_KEY`, `NVDA_LLM_API_KEY` 중 하나라도 있으면 `debate_mode=llm` 준비를 허용합니다. Z.AI key가 있으면 항상 먼저 호출하고, 실패하면 NVIDIA key가 있을 때 fallback을 시도합니다.
 
 ---
 
@@ -106,6 +108,35 @@ WARROOM_NEWS_INTERVAL_SECONDS=900
 ```
 
 키가 일부 없어도 실행 자체는 가능하지만, packet sufficiency와 country/news coverage가 degraded될 수 있습니다. UI는 degraded/fallback 상태를 provenance와 analyst run status에서 보여줍니다.
+
+
+### 4.1 GDELT BigQuery 인증
+
+`WARROOM_GDELT_BIGQUERY_PROJECT_ID`는 프로젝트/과금 ID일 뿐이며 인증 정보가 아닙니다. BigQuery는 API key 방식이 아니라 Google Application Default Credentials(ADC) 또는 service account credential을 사용합니다.
+
+로컬/WSL에서 먼저 같은 환경에 ADC를 만듭니다.
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project "$WARROOM_GDELT_BIGQUERY_PROJECT_ID"
+gcloud auth application-default print-access-token >/dev/null
+```
+
+Docker에서는 ADC 파일이 컨테이너 안에서도 보여야 합니다. Windows Docker Desktop compose 경로는 이미 다음 형태입니다.
+
+```yaml
+volumes:
+  - ${APPDATA}/gcloud:/root/.config/gcloud:ro
+```
+
+WSL/Linux에서 직접 실행한다면 다음처럼 바꿉니다.
+
+```yaml
+volumes:
+  - ~/.config/gcloud:/root/.config/gcloud:ro
+```
+
+운영/반복 실행에서는 service account JSON을 read-only로 mount하고 `GOOGLE_APPLICATION_CREDENTIALS`를 컨테이너 내부 경로로 지정하는 방식이 더 안정적입니다.
 
 ---
 

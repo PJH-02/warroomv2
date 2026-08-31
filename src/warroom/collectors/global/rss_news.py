@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -104,7 +105,7 @@ def _parse_pub_date(date_str: str) -> datetime:
 def collect_rss_news(*, fetch_text: FetchText) -> list[Evidence]:
     """Collect headline evidence from configured RSS feeds."""
     evidence_items: list[Evidence] = []
-    for feed_spec in RSS_FEEDS:
+    for feed_spec in [*RSS_FEEDS, *_env_rss_feeds()]:
         feed_name = str(feed_spec["name"])
         feed_url = str(feed_spec["url"])
         country_scope_str = str(feed_spec["country_scope"])
@@ -136,3 +137,20 @@ def collect_rss_news(*, fetch_text: FetchText) -> list[Evidence]:
                 )
             )
     return evidence_items
+
+
+def _env_rss_feeds() -> list[dict[str, str | list[str]]]:
+    raw = os.getenv("WARROOM_RSS_FEEDS")
+    if not raw:
+        return []
+    feeds: list[dict[str, str | list[str]]] = []
+    for index, url in enumerate(part.strip() for part in raw.split(",") if part.strip()):
+        feeds.append(
+            {
+                "name": f"custom_{index}",
+                "url": url,
+                "country_scope": "global",
+                "packet_targets": ["GLOBAL_SPILLOVER_PACKET"],
+            }
+        )
+    return feeds

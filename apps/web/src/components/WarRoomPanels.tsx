@@ -19,10 +19,11 @@ type SessionControlsProps = {
   error: string | null
   defaultDataMode: string
   defaultDebateMode: string
+  primaryRunConfigIssue?: string | null
   onStart: () => void
 }
 
-export function SessionControls({ session, status, error, defaultDataMode, defaultDebateMode, onStart }: SessionControlsProps) {
+export function SessionControls({ session, status, error, defaultDataMode, defaultDebateMode, primaryRunConfigIssue = null, onStart }: SessionControlsProps) {
   const isBusy = status === 'created' || status === 'running'
   const dataMode = (typeof session?.metadata?.data_mode === 'string' ? session.metadata.data_mode : null) || defaultDataMode
   const debateMode =
@@ -62,12 +63,12 @@ export function SessionControls({ session, status, error, defaultDataMode, defau
           </div>
         ) : null}
         <button type="button" className="primary-action" disabled={isBusy} onClick={onStart}>
-          {isBusy ? '분석 실행 중…' : '수동 세션 시작'}
+          {isBusy ? '애널리스트 실행 중…' : '애널리스트 실행'}
         </button>
         <dl>
           <div>
             <dt>상태</dt>
-            <dd>{session ? '세션 준비됨' : '시작 전'}</dd>
+            <dd>{session ? '애널리스트 런 준비됨' : '시작 전'}</dd>
           </div>
           <div>
             <dt>룸</dt>
@@ -75,6 +76,7 @@ export function SessionControls({ session, status, error, defaultDataMode, defau
           </div>
         </dl>
         {fallbackReason ? <p className="mode-note">Fallback: {formatModeLabel(fallbackReason)}</p> : null}
+        {primaryRunConfigIssue ? <p className="mode-note">Primary run requirement: live + llm only. Update the frontend env defaults before using the main button.</p> : null}
         {error ? <p className="error-banner">{error}</p> : null}
       </div>
     </section>
@@ -348,7 +350,7 @@ export function ProgressShell({ events }: ProgressShellProps) {
             </li>
           ))
         ) : (
-          <li className="empty-state">Waiting for the manual session trigger.</li>
+          <li className="empty-state">Waiting for the analyst-run trigger.</li>
         )}
       </ol>
     </section>

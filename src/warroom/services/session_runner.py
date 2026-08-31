@@ -51,6 +51,12 @@ class JsonArtifactStore(Protocol):
     def load_json(self, session_id: str, artifact_name: str) -> object:
         """Load one JSON-native artifact."""
 
+    def load_text(self, session_id: str, artifact_name: str) -> str:
+        """Load one text artifact."""
+
+    def save_text(self, session_id: str, artifact_name: str, content: str) -> str:
+        """Save one text artifact and return its local reference/path."""
+
 
 @dataclass(frozen=True)
 class SessionRunResult:

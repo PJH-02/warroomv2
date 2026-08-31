@@ -38,6 +38,18 @@ SYMBOL_COUNTRY_SCOPE: dict[str, CountryScope] = {
     "EEM": CountryScope.GLOBAL,
     "GLD": CountryScope.GLOBAL,
     "USO": CountryScope.GLOBAL,
+    "^GSPC": CountryScope.US,
+    "^IXIC": CountryScope.US,
+    "^VIX": CountryScope.US,
+    "^KS11": CountryScope.KR,
+    "^KQ11": CountryScope.KR,
+    "^NSEI": CountryScope.GLOBAL,
+    "^N225": CountryScope.JP,
+    "000001.SS": CountryScope.CN,
+    "KRW=X": CountryScope.KR,
+    "JPY=X": CountryScope.JP,
+    "CNY=X": CountryScope.CN,
+    "DX-Y.NYB": CountryScope.US,
 }
 
 
@@ -64,7 +76,16 @@ def _build_market_proxy_evidence(
     observed_at_value = payload["observed_at"]
     observed_at = datetime.fromisoformat(str(observed_at_value)).replace(tzinfo=UTC)
     close_value = str(payload["close"])
+    previous_close = payload.get("previous_close")
+    change_pct = payload.get("change_pct")
     country_scope = SYMBOL_COUNTRY_SCOPE[symbol]
+    if previous_close is not None and change_pct is not None:
+        summary = (
+            f"Latest close {close_value} for {symbol} on {observed_at.date().isoformat()}, "
+            f"versus previous close {previous_close} ({change_pct}% change)."
+        )
+    else:
+        summary = f"Latest close {close_value} for {symbol} on {observed_at.date().isoformat()}."
     return Evidence(
         evidence_id=f"{provider}:{symbol}:{observed_at.date().isoformat()}",
         semantic_key=symbol.lower(),
@@ -73,14 +94,19 @@ def _build_market_proxy_evidence(
         category=EvidenceCategory.MARKET_PROXY,
         country_scope=country_scope,
         title=f"{symbol} market proxy",
-        summary=f"Latest close {close_value} for {symbol} on {observed_at.date().isoformat()}.",
+        summary=summary,
         observed_at=observed_at,
         source_url=str(payload.get("source_url", f"https://example.com/{provider}/{symbol}")),
         packet_targets=_packet_targets_for_scope(country_scope),
         translation_status=TranslationStatus.NOT_NEEDED,
         source_quality_score=0.0,
         importance_score=0.0,
-        metadata={"symbol": symbol, "close": close_value},
+        metadata={
+            "symbol": symbol,
+            "close": close_value,
+            "previous_close": previous_close,
+            "change_pct": change_pct,
+        },
     )
 
 

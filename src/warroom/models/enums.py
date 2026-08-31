@@ -90,6 +90,10 @@ class RoleId(StrEnum):
     RISK_MANAGER = "risk_manager"
     ARBITER = "arbiter"
     PORTFOLIO_MANAGER = "portfolio_manager"
+    MACRO_ANALYST = "macro_analyst"
+    GEOPOLITICAL_ANALYST = "geopolitical_analyst"
+    CRITIC = "critic"
+    REPORT_WRITER = "report_writer"
 
 
 class TranslationStatus(StrEnum):

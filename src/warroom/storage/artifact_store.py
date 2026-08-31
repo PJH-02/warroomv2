@@ -33,6 +33,22 @@ class FileSystemArtifactStore:
         with artifact_path.open(encoding="utf-8") as handle:
             return json.load(handle)
 
+    def load_text(self, session_id: str, artifact_name: str) -> str:
+        """Load one UTF-8 text artifact by session and artifact name."""
+
+        artifact_path = self._artifact_path(session_id, artifact_name, suffix=".md")
+        return artifact_path.read_text(encoding="utf-8")
+
+    def save_text(self, session_id: str, artifact_name: str, content: str) -> str:
+        """Save one UTF-8 text artifact atomically and return its relative reference."""
+
+        artifact_path = self._artifact_path(session_id, artifact_name, suffix=".md")
+        artifact_path.parent.mkdir(parents=True, exist_ok=True)
+        temp_path = artifact_path.with_name(f".{artifact_path.name}.tmp")
+        temp_path.write_text(content, encoding="utf-8")
+        os.replace(temp_path, artifact_path)
+        return artifact_path.relative_to(self.root_path).as_posix()
+
     def delete_json(self, session_id: str, artifact_name: str) -> bool:
         """Delete one artifact file if it exists."""
 
@@ -42,10 +58,10 @@ class FileSystemArtifactStore:
         artifact_path.unlink()
         return True
 
-    def _artifact_path(self, session_id: str, artifact_name: str) -> Path:
+    def _artifact_path(self, session_id: str, artifact_name: str, *, suffix: str = ".json") -> Path:
         session_segment = self._safe_segment(session_id)
         artifact_segment = self._safe_segment(artifact_name)
-        return self.root_path / session_segment / f"{artifact_segment}.json"
+        return self.root_path / session_segment / f"{artifact_segment}{suffix}"
 
     @staticmethod
     def _safe_segment(value: str) -> str:

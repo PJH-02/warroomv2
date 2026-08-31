@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 
 import google.auth
 import requests  # type: ignore[import-untyped]
+from google.auth.exceptions import DefaultCredentialsError
 from google.auth.transport.requests import Request as GoogleAuthRequest
 
 from warroom.models.enums import CountryScope, EvidenceCategory, PacketBucket, TranslationStatus
@@ -106,12 +107,20 @@ LIMIT {capped_articles}
 
 
 def _default_gdelt_bigquery_query(sql: str) -> list[dict[str, str]]:
-    credentials, project_id = google.auth.default(scopes=[BIGQUERY_SCOPE])
-    if not project_id:
-        project_id = (
-            os.getenv("WARROOM_GDELT_BIGQUERY_PROJECT_ID")
-            or os.getenv("GOOGLE_CLOUD_PROJECT")
-        )
+    configured_project_id = (
+        os.getenv("WARROOM_GDELT_BIGQUERY_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT")
+    )
+    try:
+        credentials, detected_project_id = google.auth.default(scopes=[BIGQUERY_SCOPE])
+    except DefaultCredentialsError as exc:
+        raise RuntimeError(
+            "GDELT BigQuery authentication failed: create Application Default "
+            "Credentials with `gcloud auth application-default login` or set "
+            "GOOGLE_APPLICATION_CREDENTIALS to a service-account JSON path. "
+            "WARROOM_GDELT_BIGQUERY_PROJECT_ID only selects the BigQuery project; "
+            "it is not an auth credential."
+        ) from exc
+    project_id = configured_project_id or detected_project_id
     if not project_id:
         raise ValueError("BigQuery project id is required for GDELT BigQuery queries")
     credentials.refresh(GoogleAuthRequest())  # type: ignore[no-untyped-call]
@@ -225,6 +234,7 @@ def collect_gdelt(
         if index > 0 and sleep is not None:
             sleep(SPACING_SECONDS)
         backend = selected_source
+        bigquery_error: str | None = None
         try:
             if selected_source == "bigquery":
                 articles = fetch_gdelt_bigquery_family(
@@ -241,9 +251,10 @@ def collect_gdelt(
                     sleep=sleep,
                     article_cap=article_cap,
                 )
-        except Exception:
+        except Exception as exc:
             if selected_source == "bigquery":
                 backend = "doc_api"
+                bigquery_error = _safe_bigquery_error(exc)
                 articles = fetch_gdelt_family(
                     query_family,
                     fetch_json=fetch_json,
@@ -279,7 +290,15 @@ def collect_gdelt(
                     metadata={
                         "query_family": query_family,
                         "gdelt_backend": backend,
+                        "gdelt_bigquery_fallback_error": bigquery_error,
                     },
                 )
             )
     return evidence_items
+
+
+def _safe_bigquery_error(exc: Exception) -> str:
+    """Return a short auth/debug hint without propagating request secrets."""
+
+    message = str(exc).replace("Authorization", "[redacted]")
+    return message[:500] or exc.__class__.__name__

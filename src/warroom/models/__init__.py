@@ -6,12 +6,16 @@ from .evidence import Evidence
 from .rebuttal import Rebuttal
 from .regime_brief import RegimeBrief
 from .session import (
+    AnalystBrief,
+    AnalystView,
     ChallengeAssignment,
     Checkpoint,
     ClaimSurvival,
+    CriticReview,
     DebateMessage,
     DebateTrace,
     DeltaItem,
+    FinalReport,
     HouseView,
     Packet,
     PacketCoverage,
@@ -23,15 +27,19 @@ from .session import (
 )
 
 __all__ = [
+    "AnalystBrief",
+    "AnalystView",
     "Attack",
     "ChallengeAssignment",
     "Checkpoint",
     "Claim",
     "ClaimSurvival",
+    "CriticReview",
     "DebateMessage",
     "DebateTrace",
     "DeltaItem",
     "Evidence",
+    "FinalReport",
     "HouseView",
     "Packet",
     "PacketCoverage",

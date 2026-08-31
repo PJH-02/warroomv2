@@ -66,6 +66,10 @@ export type Stance =
   | 'tightening'
 export type RoleId =
   | 'evidence_curator'
+  | 'macro_analyst'
+  | 'geopolitical_analyst'
+  | 'critic'
+  | 'report_writer'
   | 'macro_regime_analyst'
   | 'us_equity_manager'
   | 'us_growth_tech_manager'
@@ -324,6 +328,46 @@ export interface RunSessionResponse {
   session: Session
   artifact_refs: string[]
   events: EventEnvelope[]
+}
+
+export interface AnalystRunRequest {
+  data_mode?: DataMode
+  debate_mode?: DebateMode
+  session_id?: string | null
+  max_rounds?: number
+}
+
+export interface FinalReport {
+  session_id: string
+  title: string
+  executive_summary: string
+  current_situation?: string
+  macro_section: string
+  rates_section?: string
+  market_moves_section?: string
+  geopolitical_section: string
+  evidence_section?: string
+  critic_section: string
+  scenario_section?: string
+  event_watch_section?: string
+  market_implications: string[]
+  top_risks: string[]
+  watch_items: string[]
+  scenarios?: string[]
+  upcoming_events?: string[]
+  evidence_refs: string[]
+  generation_mode: string
+  provider?: string | null
+  model?: string | null
+}
+
+export interface AnalystRunResponse {
+  session: Session
+  artifact_refs: string[]
+  final_report: FinalReport
+  debate_rounds: number
+  final_round_index: number
+  stopped_reason: string
 }
 
 export interface RegimeBrief {
@@ -627,6 +671,8 @@ export interface ArtifactsBundle {
   delta: DeltaItem[]
   house_report?: HouseReport | null
   final_call?: FinalCallBrief | null
+  final_report?: FinalReport | null
+  summary_markdown?: string | null
   debate_consequence_trace?: DebateConsequenceTrace | null
   geo_relationships?: GeoRelationships | null
   coverage?: CoverageSummary | null

@@ -7,6 +7,7 @@ from typing import cast
 from fastapi import Request
 
 from warroom.llm.client import GenerativeLanguageClient
+from warroom.services.analyst_run_service import AnalystRunService
 from warroom.services.session_preparation import SnapshotPreparationService
 from warroom.services.session_runner import SessionRunner
 
@@ -35,3 +36,9 @@ def get_llm_client(request: Request) -> GenerativeLanguageClient:
     """Return the app-scoped LLM client."""
 
     return cast(GenerativeLanguageClient, request.app.state.llm_client)
+
+
+def get_analyst_run_service(request: Request) -> AnalystRunService:
+    """Return the app-scoped analyst-run service."""
+
+    return cast(AnalystRunService, request.app.state.analyst_run_service)

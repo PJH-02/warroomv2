@@ -66,6 +66,50 @@ test('createWarRoomApiClient encodes manual create, prepare, and run session req
   assert.equal(JSON.parse(calls[2].init.body).attack_budget, 4)
 })
 
+test('createWarRoomApiClient runs backend-owned analyst debate', async () => {
+  const calls = []
+  const client = createWarRoomApiClient({
+    baseUrl: 'http://war-room.local/',
+    fetchFn: async (url, init = {}) => {
+      calls.push({ url, init })
+      return jsonResponse({
+        session: { ...fixtureSession, status: 'completed' },
+        artifact_refs: ['fixture-session/final_report.json', 'fixture-session/summary.md'],
+        final_report: {
+          session_id: 'fixture-session',
+          title: 'Macro report',
+          executive_summary: 'House view',
+          macro_section: 'Macro',
+          geopolitical_section: 'Geo',
+          critic_section: 'Critic',
+          market_implications: ['Risk assets'],
+          top_risks: ['Policy surprise'],
+          watch_items: ['FOMC'],
+          evidence_refs: ['us-rates'],
+          generation_mode: 'llm_debate',
+          provider: 'fake-provider',
+          model: 'fake-model',
+        },
+        debate_rounds: 2,
+        final_round_index: 1,
+        stopped_reason: 'critic_clean',
+      })
+    },
+  })
+
+  const result = await client.runAnalystDebate({
+    data_mode: 'live',
+    debate_mode: 'llm',
+    max_rounds: 3,
+  })
+
+  assert.equal(calls[0].url, 'http://war-room.local/api/analyst-runs')
+  assert.equal(calls[0].init.method, 'POST')
+  assert.equal(JSON.parse(calls[0].init.body).data_mode, 'live')
+  assert.equal(result.final_report.generation_mode, 'llm_debate')
+  assert.equal(result.artifact_refs.includes('fixture-session/summary.md'), true)
+})
+
 test('client builds typed query reads and artifact bundle responses', async () => {
   const calls = []
   const client = createWarRoomApiClient({

@@ -23,8 +23,11 @@ def fetch_artifacts_bundle(
 ) -> dict[str, Any]:
     """Fetch a compact bundle of typed artifacts for drill-down clients."""
 
-    state = _load_state(runner, session_id)
     snapshot = _load_snapshot(runner, session_id)
+    if _load_json_or_none(runner, session_id, "final_report") is not None:
+        return _build_analyst_run_bundle(runner, session_id, snapshot)
+
+    state = _load_state(runner, session_id)
     claim_survival = [
         ClaimSurvival.model_validate(item)
         for item in _load_list_json(runner, session_id, "claim_survival")
@@ -218,7 +221,7 @@ def _load_list_json(runner: SessionRunner, session_id: str, artifact_name: str) 
 
 def _load_json(runner: SessionRunner, session_id: str, artifact_name: str) -> object:
     try:
-        return runner.artifact_store.load_json(session_id, artifact_name)
+        return cast(object, runner.artifact_store.load_json(session_id, artifact_name))
     except FileNotFoundError as exc:
         raise _api_error(
             "artifact_not_found",
@@ -241,9 +244,127 @@ def _load_json_or_none(
     artifact_name: str,
 ) -> object | None:
     try:
-        return runner.artifact_store.load_json(session_id, artifact_name)
+        return cast(object, runner.artifact_store.load_json(session_id, artifact_name))
     except (FileNotFoundError, KeyError):
         return None
+
+
+def _load_text_or_none(
+    runner: SessionRunner,
+    session_id: str,
+    artifact_name: str,
+) -> str | None:
+    try:
+        return cast(str, runner.artifact_store.load_text(session_id, artifact_name))
+    except (FileNotFoundError, KeyError, AttributeError):
+        return None
+
+
+def _build_analyst_run_bundle(
+    runner: SessionRunner,
+    session_id: str,
+    snapshot: Snapshot,
+) -> dict[str, Any]:
+    final_report = cast(dict[str, Any], _load_json(runner, session_id, "final_report"))
+    debate_trace = _load_json_or_none(runner, session_id, "debate_trace") or {
+        "session_id": session_id,
+        "messages": [],
+    }
+    house_report = _load_json_or_none(
+        runner,
+        session_id,
+        "house_report",
+    ) or _house_report_from_final(session_id, final_report)
+    summary_markdown = _load_text_or_none(runner, session_id, "summary")
+    final_call = _final_call_from_final_report(final_report)
+    return {
+        "evidence": [item.model_dump(mode="json") for item in snapshot.evidence_items],
+        "regime_brief": None,
+        "claims": [],
+        "challenge_assignments": [],
+        "attacks": [],
+        "rebuttals": [],
+        "risk_review": None,
+        "verdicts": [],
+        "claim_survival": [],
+        "debate_trace": debate_trace,
+        "house_view": {
+            "session_id": session_id,
+            "us_view": str(final_report.get("macro_section", "")),
+            "kr_view": str(final_report.get("geopolitical_section", "")),
+            "spillover_interpretation": str(final_report.get("executive_summary", "")),
+            "dissent": list(final_report.get("top_risks", [])),
+        },
+        "delta": [],
+        "house_report": house_report,
+        "final_call": final_call,
+        "final_report": final_report,
+        "summary_markdown": summary_markdown,
+        "debate_consequence_trace": {"items": []},
+        "geo_relationships": {"nodes": [], "arcs": []},
+        "coverage": None,
+        "country_briefs": [],
+    }
+
+
+def _house_report_from_final(session_id: str, final_report: dict[str, Any]) -> dict[str, Any]:
+    final_call = _final_call_from_final_report(final_report)
+    return {
+        "title": str(final_report.get("title") or "Analyst Debate Report"),
+        "summary": " ".join(
+            part
+            for part in [
+                str(final_report.get("executive_summary") or ""),
+                str(final_report.get("macro_section") or ""),
+                str(final_report.get("geopolitical_section") or ""),
+                str(final_report.get("critic_section") or ""),
+            ]
+            if part
+        ),
+        "us_view": str(final_report.get("macro_section") or ""),
+        "kr_view": str(final_report.get("geopolitical_section") or ""),
+        "spillover_interpretation": str(final_report.get("executive_summary") or ""),
+        "final_call": str(final_report.get("executive_summary") or ""),
+        "confidence": 0.7,
+        "dissent": list(final_report.get("top_risks") or []),
+        "evidence_refs": list(final_report.get("evidence_refs") or []),
+        "consequence_ids": [],
+        "macro_summary": str(final_report.get("macro_section") or ""),
+        "geopolitical_issue_summary": str(final_report.get("geopolitical_section") or ""),
+        "debate_summary": str(final_report.get("critic_section") or ""),
+        "analyst_run_summaries": [],
+        "generation_mode": final_report.get("generation_mode"),
+        "provenance": {
+            "generation_mode": final_report.get("generation_mode"),
+            "source": "analyst_run",
+            "model": final_report.get("model"),
+            "provider": final_report.get("provider"),
+            "evidence_ids": list(final_report.get("evidence_refs") or []),
+        },
+        "final_call_brief": final_call,
+        "session_id": session_id,
+    }
+
+
+def _final_call_from_final_report(final_report: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "final_call": str(final_report.get("executive_summary") or ""),
+        "macro_summary": str(final_report.get("macro_section") or ""),
+        "geopolitical_summary": str(final_report.get("geopolitical_section") or ""),
+        "debate_summary": str(final_report.get("critic_section") or ""),
+        "generation_mode": final_report.get("generation_mode"),
+        "top_risks": list(final_report.get("top_risks") or []),
+        "evidence_cards": [],
+        "country_analysts": [],
+        "analyst_runs": [],
+        "provenance": {
+            "generation_mode": final_report.get("generation_mode"),
+            "source": "analyst_run",
+            "model": final_report.get("model"),
+            "provider": final_report.get("provider"),
+            "evidence_ids": list(final_report.get("evidence_refs") or []),
+        },
+    }
 
 
 def _dump_optional(value: Any) -> dict[str, Any] | None:

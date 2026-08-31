@@ -35,6 +35,7 @@ docker rm "$container_name" >/dev/null 2>&1 || true
 docker build \
   --build-arg VITE_WARROOM_DATA_MODE=live \
   --build-arg VITE_WARROOM_DEBATE_MODE=llm \
+  --build-arg VITE_WARROOM_LLM_ROLLOUT_STAGE=full \
   -t "$image_name" .
 
 docker run --rm \
@@ -46,4 +47,23 @@ docker run --rm \
   -e KOSIS_API_KEY \
   -e WARROOM_LLM_API_KEY \
   -e ZAI_API_KEY \
+  -e WARROOM_LLM_BASE_URL \
+  -e WARROOM_LOW_COST_MODEL \
+  -e WARROOM_SYNTHESIS_MODEL \
+  -e NVDA_LLM_API_KEY \
+  -e NVDA_LLM_BASE_URL \
+  -e NVDA_LOW_COST_MODEL \
+  -e NVDA_SYNTHESIS_MODEL \
+  -e NVDA_RESPONSE_FORMAT_JSON \
+  -e WARROOM_GDELT_SOURCE \
+  -e WARROOM_GDELT_BIGQUERY_PROJECT_ID \
+  -e NAVER_CLIENT_ID \
+  -e NAVER_CLIENT_SECRET \
+  -e WARROOM_RSS_FEEDS \
+  -e TELEGRAM_BOT_TOKEN \
+  -e TELEGRAM_CHAT_IDS \
+  -e TELEGRAM_ALLOWED_UPDATES \
+  -e TELEGRAM_OFFSET_FILE \
+  -e GOOGLE_CLOUD_PROJECT \
+  -e GOOGLE_APPLICATION_CREDENTIALS \
   "$image_name"

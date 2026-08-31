@@ -190,8 +190,6 @@ def test_workflow_can_use_llm_for_regime_brief_openings_attacks_and_rebuttals() 
     class FakeLlmClient:
         def __init__(self) -> None:
             self.calls = 0
-            self.pm_prompt = ''
-            self.pm_prompt = ''
 
         def generate_text(
             self,
@@ -203,7 +201,6 @@ def test_workflow_can_use_llm_for_regime_brief_openings_attacks_and_rebuttals() 
         ) -> object:
             self.calls += 1
             if "Surviving claim ids:" in prompt:
-                self.pm_prompt = prompt
                 return type(
                     "Resp",
                     (),
@@ -401,7 +398,6 @@ def test_workflow_can_use_llm_through_risk_review() -> None:
         ) -> object:
             self.calls += 1
             if "Surviving claim ids:" in prompt:
-                self.pm_prompt = prompt
                 return type(
                     "Resp",
                     (),
@@ -781,6 +777,7 @@ def test_workflow_can_use_llm_through_pm_synthesis() -> None:
     class FakeLlmClient:
         def __init__(self) -> None:
             self.calls = 0
+            self.pm_prompt = ""
 
         def generate_text(
             self,
@@ -792,6 +789,7 @@ def test_workflow_can_use_llm_through_pm_synthesis() -> None:
         ) -> object:
             self.calls += 1
             if "Surviving claim ids:" in prompt:
+                self.pm_prompt = prompt
                 return type(
                     "Resp",
                     (),
@@ -999,7 +997,9 @@ def test_pm_synthesis_prompt_includes_surviving_claim_substance_not_only_ids() -
                                 "session_id": "session-1",
                                 "us_view": "LLM PM view cites the rates repricing thesis.",
                                 "kr_view": "LLM PM view cites the KRW export-margin thesis.",
-                                "spillover_interpretation": "Rates and USD evidence connect the claims.",
+                                "spillover_interpretation": (
+                                    "Rates and USD evidence connect the claims."
+                                ),
                                 "dissent": ["Preserve challenger dissent."],
                             }
                         )
@@ -1063,7 +1063,9 @@ def test_pm_synthesis_prompt_includes_surviving_claim_substance_not_only_ids() -
                                     {
                                         "rebuttal_id": "placeholder",
                                         "target_claim_id": "session-1:us_equity_manager:claim-1",
-                                        "rebuttal_text": "USD evidence narrows but does not erase the thesis.",
+                                        "rebuttal_text": (
+                                            "USD evidence narrows but does not erase the thesis."
+                                        ),
                                         "evidence_ids": ["us-rates", "us-dollar"],
                                         "revised_confidence": 0.6,
                                         "resulting_action": "narrow_scope",
@@ -1087,7 +1089,9 @@ def test_pm_synthesis_prompt_includes_surviving_claim_substance_not_only_ids() -
                                         "attacker_manager_id": "us_growth_tech_manager",
                                         "target_claim_id": "session-1:us_equity_manager:claim-1",
                                         "attack_type": "evidence_challenge",
-                                        "attack_text": "Dollar evidence could undermine rates thesis sizing.",
+                                        "attack_text": (
+                                            "Dollar evidence could undermine rates thesis sizing."
+                                        ),
                                         "evidence_ids": ["us-rates", "us-dollar"],
                                         "severity": 0.6,
                                     }
@@ -1110,11 +1114,15 @@ def test_pm_synthesis_prompt_includes_surviving_claim_substance_not_only_ids() -
                                         "manager_id": "us_equity_manager",
                                         "country_scope": "us",
                                         "asset_scope": "us_equities",
-                                        "thesis": "Treasury repricing supports quality growth leadership",
+                                        "thesis": (
+                                            "Treasury repricing supports quality growth leadership"
+                                        ),
                                         "stance": "bullish",
                                         "confidence": 0.7,
                                         "support_evidence_ids": ["us-rates", "us-dollar"],
-                                        "expected_counterarguments": ["USD shock could tighten conditions"],
+                                        "expected_counterarguments": [
+                                            "USD shock could tighten conditions"
+                                        ],
                                         "required_packets_present": True,
                                         "us_spillover_reasoning": None,
                                     },
@@ -1124,13 +1132,18 @@ def test_pm_synthesis_prompt_includes_surviving_claim_substance_not_only_ids() -
                                         "manager_id": "korea_rates_fx_manager",
                                         "country_scope": "kr",
                                         "asset_scope": "kr_fx",
-                                        "thesis": "Korea export margins are vulnerable to KRW dollar spillover",
+                                        "thesis": (
+                                            "Korea export margins are vulnerable "
+                                            "to KRW dollar spillover"
+                                        ),
                                         "stance": "bearish",
                                         "confidence": 0.65,
                                         "support_evidence_ids": ["kr-fx", "spillover-usd"],
                                         "expected_counterarguments": ["Exports may offset FX drag"],
                                         "required_packets_present": True,
-                                        "us_spillover_reasoning": "USD pressure transmits into KRW funding.",
+                                        "us_spillover_reasoning": (
+                                            "USD pressure transmits into KRW funding."
+                                        ),
                                     },
                                 ]
                             }

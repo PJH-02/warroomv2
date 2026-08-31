@@ -156,3 +156,22 @@ def test_collect_gdelt_defaults_to_bigquery_and_falls_back_to_doc_api() -> None:
 
     assert len(evidence_items) == 1
     assert evidence_items[0].metadata["gdelt_backend"] == "doc_api"
+    assert evidence_items[0].metadata["gdelt_bigquery_fallback_error"] == "no adc"
+
+
+def test_gdelt_bigquery_auth_error_explains_adc_requirement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing_adc(*_args: object, **_kwargs: object) -> tuple[object, str | None]:
+        raise gdelt.DefaultCredentialsError("no default credentials")
+
+    monkeypatch.setattr(gdelt.google.auth, "default", missing_adc)
+    monkeypatch.setenv("WARROOM_GDELT_BIGQUERY_PROJECT_ID", "project-a")
+
+    with pytest.raises(RuntimeError) as excinfo:
+        gdelt._default_gdelt_bigquery_query("SELECT 1")
+
+    message = str(excinfo.value)
+    assert "Application Default Credentials" in message
+    assert "WARROOM_GDELT_BIGQUERY_PROJECT_ID only selects" in message
+    assert "GOOGLE_APPLICATION_CREDENTIALS" in message

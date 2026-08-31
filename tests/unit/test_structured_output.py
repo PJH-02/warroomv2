@@ -23,6 +23,18 @@ def test_validate_structured_output_accepts_schema() -> None:
     assert value.answer == "yes"
 
 
+def test_validate_structured_output_accepts_json_fence() -> None:
+    value = validate_structured_output('```json\n{"answer": "yes"}\n```', TinyOutput)
+
+    assert value.answer == "yes"
+
+
+def test_validate_structured_output_ignores_top_level_extra_fields() -> None:
+    value = validate_structured_output('{"answer": "yes", "notes": "ignored"}', TinyOutput)
+
+    assert value.answer == "yes"
+
+
 def test_complete_structured_output_repairs_once_on_low_cost_tier() -> None:
     calls: list[tuple[ModelTier, str]] = []
 

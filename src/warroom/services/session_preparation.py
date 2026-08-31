@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 from warroom.collectors.kr.ecos import ECOS_SERIES_CATALOG, fetch_ecos_series
 from warroom.collectors.kr.kosis import KOSIS_SERIES_CATALOG, fetch_kosis_series
 from warroom.collectors.providers.market_proxy import fetch_market_proxy
+from warroom.collectors.providers.options_positioning import fetch_options_positioning
 from warroom.collectors.us.fred import FRED_SERIES_CATALOG, fetch_fred_series
 from warroom.evidence.translate import Translator
 from warroom.models.enums import (
@@ -29,6 +30,7 @@ from warroom.services.snapshot_builder import build_snapshot
 collect_gdelt = importlib.import_module("warroom.collectors.global.gdelt").collect_gdelt
 
 FetchJson = Callable[[str], object]
+FetchJsonWithHeaders = Callable[[str, dict[str, str]], object]
 PriceFetcher = Callable[[str], dict[str, object]]
 Clock = Callable[[], datetime]
 NEWS_CACHE_PATH = ".warroom/news/latest.json"
@@ -42,12 +44,16 @@ class SnapshotPreparationService:
         *,
         clock: Clock | None = None,
         fetch_json: FetchJson | None = None,
+        fetch_json_with_headers: FetchJsonWithHeaders | None = None,
         price_fetcher: PriceFetcher | None = None,
         primary_translator: Translator | None = None,
         fallback_translator: Translator | None = None,
     ) -> None:
         self.clock = clock or (lambda: datetime.now(UTC))
         self.fetch_json = fetch_json or _default_fetch_json
+        self.fetch_json_with_headers = (
+            fetch_json_with_headers or _default_fetch_json_with_headers
+        )
         self.price_fetcher = price_fetcher or _default_price_fetcher
         self.primary_translator = primary_translator
         self.fallback_translator = fallback_translator
@@ -112,6 +118,12 @@ class SnapshotPreparationService:
         fred_api_key = _optional_env("FRED_API_KEY")
         ecos_api_key = _optional_env("ECOS_API_KEY")
         kosis_api_key = _optional_env("KOSIS_API_KEY")
+        naver_client_id = _optional_env("NAVER_CLIENT_ID")
+        naver_client_secret = _optional_env("NAVER_CLIENT_SECRET")
+        telegram_bot_token = _optional_env("TELEGRAM_BOT_TOKEN")
+        telegram_chat_ids = _env_csv("TELEGRAM_CHAT_IDS")
+        telegram_allowed_updates = _env_csv("TELEGRAM_ALLOWED_UPDATES")
+        telegram_offset_file = _optional_env("TELEGRAM_OFFSET_FILE")
 
         evidence_items: list[Evidence] = []
         errors: list[str] = []
@@ -301,8 +313,69 @@ class SnapshotPreparationService:
                 retryable=True,
             )
 
+        # --- Global official macro sources (free, no key) ---
+        for source_id, function_name in (
+            ("imf", "collect_imf_datamapper"),
+            ("oecd", "collect_oecd_sdmx"),
+            ("bis", "collect_bis_sdmx"),
+        ):
+            try:
+                collector = getattr(
+                    importlib.import_module("warroom.collectors.global.official_macro"),
+                    function_name,
+                )
+                items = collector(fetch_json=self.fetch_json, clock=self.clock)
+                evidence_items.extend(items)
+                if items:
+                    record_result(
+                        source_id,
+                        component_type="macro_source",
+                        status="success",
+                        evidence_delta=len(items),
+                    )
+                else:
+                    record_result(
+                        source_id,
+                        component_type="macro_source",
+                        status="failure",
+                        reason_code="no_data",
+                        retryable=False,
+                    )
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{source_id}: {exc}")
+                record_result(
+                    source_id,
+                    component_type="macro_source",
+                    status="failure",
+                    reason_code="collector_error",
+                    retryable=True,
+                )
+
         # --- Market proxy ETFs (expanded coverage) ---
-        for symbol in ("SPY", "QQQ", "TLT", "EWY", "GLD", "USO", "EWJ", "FXI", "VGK", "EEM"):
+        for symbol in (
+            "SPY",
+            "QQQ",
+            "TLT",
+            "EWY",
+            "GLD",
+            "USO",
+            "EWJ",
+            "FXI",
+            "VGK",
+            "EEM",
+            "^GSPC",
+            "^IXIC",
+            "^VIX",
+            "^KS11",
+            "^KQ11",
+            "^NSEI",
+            "^N225",
+            "000001.SS",
+            "KRW=X",
+            "JPY=X",
+            "CNY=X",
+            "DX-Y.NYB",
+        ):
             try:
                 item = fetch_market_proxy(
                     symbol,
@@ -325,7 +398,32 @@ class SnapshotPreparationService:
                     retryable=True,
                 )
 
-        # --- GDELT news (BigQuery-first default, DOC API fallback) ---
+        # --- Options positioning (put/call open interest) ---
+        for symbol in ("SPY", "QQQ", "EWY"):
+            try:
+                item = fetch_options_positioning(
+                    symbol,
+                    fetch_json=self.fetch_json,
+                    clock=self.clock,
+                )
+                evidence_items.append(item)
+                record_result(
+                    "cboe_options",
+                    component_type="macro_source",
+                    status="success",
+                    evidence_delta=1,
+                )
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"options:{symbol}: {exc}")
+                record_result(
+                    "cboe_options",
+                    component_type="macro_source",
+                    status="failure",
+                    reason_code="collector_error",
+                    retryable=True,
+                )
+
+        # --- News: GDELT first, then Naver fallback, then RSS below ---
         gdelt_queries = [
             "Federal Reserve inflation rates",
             "Bank of Korea won exports semiconductors",
@@ -333,7 +431,18 @@ class SnapshotPreparationService:
             "China trade tariffs sanctions",
             "Japan Bank of Japan monetary policy",
             "geopolitical risk conflict sanctions",
+            "Iran Strait of Hormuz oil prices tanker shipping risk",
+            "Israel Iran conflict oil market geopolitical risk",
+            "Pakistan India conflict market risk",
+            "Brent WTI crude oil supply risk",
+            "S&P 500 Nasdaq VIX market selloff reason",
+            "KOSPI KOSDAQ market move reason",
+            "NIFTY India stock market move reason",
+            "put call open interest VIX options market positioning",
+            "FOMC rate decision forecast CPI payrolls economic calendar",
+            "Bank of Korea rate decision inflation forecast",
         ]
+        needs_naver_news = False
         try:
             items = collect_gdelt(
                 gdelt_queries,
@@ -356,6 +465,7 @@ class SnapshotPreparationService:
                     evidence_delta=len(items),
                 )
             else:
+                needs_naver_news = True
                 record_result(
                     f"gdelt_{gdelt_backend}",
                     component_type="news_source",
@@ -364,6 +474,7 @@ class SnapshotPreparationService:
                     retryable=False,
                 )
         except Exception as exc:  # noqa: BLE001
+            needs_naver_news = True
             errors.append(f"gdelt: {exc}")
             record_result(
                 "gdelt_bigquery",
@@ -372,6 +483,51 @@ class SnapshotPreparationService:
                 reason_code="collector_error",
                 retryable=True,
             )
+
+        if needs_naver_news:
+            if not naver_client_id or not naver_client_secret:
+                record_result(
+                    "naver_news",
+                    component_type="news_source",
+                    missing_api_key=True,
+                )
+            else:
+                try:
+                    collect_naver_news = importlib.import_module(
+                        "warroom.collectors.global.naver_news"
+                    ).collect_naver_news
+                    items = collect_naver_news(
+                        gdelt_queries,
+                        fetch_json_with_headers=self.fetch_json_with_headers,
+                        client_id=naver_client_id,
+                        client_secret=naver_client_secret,
+                        clock=self.clock,
+                    )
+                    evidence_items.extend(items)
+                    if items:
+                        record_result(
+                            "naver_news",
+                            component_type="news_source",
+                            status="success",
+                            evidence_delta=len(items),
+                        )
+                    else:
+                        record_result(
+                            "naver_news",
+                            component_type="news_source",
+                            status="failure",
+                            reason_code="no_data",
+                            retryable=False,
+                        )
+                except Exception as exc:  # noqa: BLE001
+                    errors.append(f"naver_news: {exc}")
+                    record_result(
+                        "naver_news",
+                        component_type="news_source",
+                        status="failure",
+                        reason_code="collector_error",
+                        retryable=True,
+                    )
 
         # --- RSS news headlines (free, no key) ---
         try:
@@ -404,6 +560,48 @@ class SnapshotPreparationService:
                 reason_code="collector_error",
                 retryable=True,
             )
+
+        # --- Telegram Bot API updates (operator-provided accessible chats only) ---
+        if not telegram_bot_token:
+            record_result("telegram", component_type="news_source", missing_api_key=True)
+        else:
+            try:
+                collect_telegram_updates = importlib.import_module(
+                    "warroom.collectors.global.telegram_bot"
+                ).collect_telegram_updates
+                items = collect_telegram_updates(
+                    token=telegram_bot_token,
+                    chat_ids=telegram_chat_ids,
+                    fetch_json=self.fetch_json,
+                    clock=self.clock,
+                    allowed_updates=telegram_allowed_updates or None,
+                    offset_file=telegram_offset_file,
+                )
+                evidence_items.extend(items)
+                if items:
+                    record_result(
+                        "telegram",
+                        component_type="news_source",
+                        status="success",
+                        evidence_delta=len(items),
+                    )
+                else:
+                    record_result(
+                        "telegram",
+                        component_type="news_source",
+                        status="failure",
+                        reason_code="no_data",
+                        retryable=False,
+                    )
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"telegram: {exc}")
+                record_result(
+                    "telegram",
+                    component_type="news_source",
+                    status="failure",
+                    reason_code="collector_error",
+                    retryable=True,
+                )
 
         if not evidence_items:
             raise ValueError(
@@ -544,15 +742,40 @@ def _optional_env(name: str) -> str | None:
     return os.getenv(name) or None
 
 
+def _env_csv(name: str) -> list[str]:
+    raw = os.getenv(name)
+    if not raw:
+        return []
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
 def _apply_live_annotations(evidence: Evidence) -> Evidence:
     semantic_key = evidence.semantic_key
     spillover_channels = list(evidence.spillover_channels)
 
     # --- Macro series enrichment (by semantic_key) ---
-    if semantic_key in {"us.policy_rate_effective", "us.ust_2y_yield", "us.ust_10y_yield"}:
+    if semantic_key in {
+        "us.policy_rate_effective",
+        "us.ust_2y_yield",
+        "us.ust_10y_yield",
+        "us.ust_10y_2y_spread",
+        "us.ust_10y_3m_spread",
+        "us.ust_30y_yield",
+    }:
         spillover_channels.append(SpilloverChannel.RATES)
-    if semantic_key in {"us.broad_dollar_index", "kr.usdkrw_spot"}:
+    if semantic_key in {
+        "us.broad_dollar_index",
+        "kr.usdkrw_spot",
+        "krw=x",
+        "jpy=x",
+        "cny=x",
+        "dx-y.nyb",
+    }:
         spillover_channels.append(SpilloverChannel.USD)
+    if semantic_key in {"^vix", "spy", "qqq", "^gspc", "^ixic", "ewy", "^ks11", "^kq11"}:
+        spillover_channels.append(SpilloverChannel.RISK_SENTIMENT)
+    if semantic_key in {"gld", "uso"}:
+        spillover_channels.append(SpilloverChannel.COMMODITIES)
     if semantic_key in {"kr.exports_total", "kr.trade_balance"}:
         spillover_channels.append(SpilloverChannel.EXPORTS)
     if semantic_key == "kr.exports_semiconductors":
@@ -616,7 +839,27 @@ def _infer_channels_from_title(title_lower: str) -> list[SpilloverChannel]:
 
 
 def _default_fetch_json(url: str) -> object:
-    request = Request(url, headers={"User-Agent": "warroom-live-collector"})
+    request = Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; warroom-live-collector)",
+            "Accept": "application/json",
+        },
+    )
+    with urlopen(request, timeout=30) as response:  # noqa: S310
+        payload = json.loads(response.read().decode("utf-8"))
+    return payload
+
+
+def _default_fetch_json_with_headers(url: str, headers: dict[str, str]) -> object:
+    request = Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; warroom-live-collector)",
+            "Accept": "application/json",
+            **headers,
+        },
+    )
     with urlopen(request, timeout=30) as response:  # noqa: S310
         payload = json.loads(response.read().decode("utf-8"))
     return payload
@@ -633,9 +876,15 @@ def _default_price_fetcher(symbol: str) -> dict[str, object]:
     result = cast(list[dict[str, object]], chart["result"])[0]
     meta = cast(dict[str, object], result["meta"])
     close = cast(float, meta["regularMarketPrice"])
+    previous_close = cast(float | None, meta.get("chartPreviousClose"))
+    change_pct = None
+    if previous_close:
+        change_pct = round((close - previous_close) / previous_close * 100, 2)
     timestamp = cast(list[int], result["timestamp"])[-1]
     return {
         "close": close,
+        "previous_close": previous_close,
+        "change_pct": change_pct,
         "observed_at": datetime.fromtimestamp(timestamp, tz=UTC).isoformat(),
         "source_url": f"https://finance.yahoo.com/quote/{symbol}",
     }

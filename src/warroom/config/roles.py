@@ -134,6 +134,37 @@ ROLE_METADATA: dict[RoleId, RoleMetadata] = {
         expected_outputs=("HouseView",),
         allowed_phases=(RuntimePhase.PM_CHALLENGER_PASS, RuntimePhase.PM_SYNTHESIS),
     ),
+    RoleId.MACRO_ANALYST: RoleMetadata(
+        role_id=RoleId.MACRO_ANALYST,
+        display_name="Macro Analyst",
+        phase=RuntimePhase.MACRO_PRE_READ,
+        required_packets=(PacketBucket.US, PacketBucket.KR, PacketBucket.GLOBAL_SPILLOVER),
+        expected_outputs=("AnalystBrief",),
+        read_only=True,
+    ),
+    RoleId.GEOPOLITICAL_ANALYST: RoleMetadata(
+        role_id=RoleId.GEOPOLITICAL_ANALYST,
+        display_name="Geopolitical Analyst",
+        phase=RuntimePhase.OPENING_CLAIMS,
+        required_packets=(PacketBucket.GLOBAL_SPILLOVER,),
+        expected_outputs=("AnalystBrief",),
+        read_only=True,
+    ),
+    RoleId.CRITIC: RoleMetadata(
+        role_id=RoleId.CRITIC,
+        display_name="Critic",
+        phase=RuntimePhase.ARBITRATION,
+        required_packets=(),
+        expected_outputs=("CriticReview",),
+        read_only=True,
+    ),
+    RoleId.REPORT_WRITER: RoleMetadata(
+        role_id=RoleId.REPORT_WRITER,
+        display_name="Report Writer",
+        phase=RuntimePhase.PM_SYNTHESIS,
+        required_packets=(),
+        expected_outputs=("FinalReport",),
+    ),
 }
 
 

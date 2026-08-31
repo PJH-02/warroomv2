@@ -132,6 +132,73 @@ class DebateTrace(BaseModel):
     messages: list[DebateMessage] = Field(default_factory=list)
 
 
+class AnalystBrief(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    analyst_id: RoleId
+    summary: str = Field(min_length=1)
+    key_points: list[str] = Field(default_factory=list)
+    market_implications: list[str] = Field(default_factory=list)
+    risks: list[str] = Field(default_factory=list)
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class AnalystView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    analyst_id: RoleId
+    round_index: int = Field(ge=0)
+    thesis: str = Field(min_length=1)
+    evidence_refs: list[str] = Field(default_factory=list)
+    accepted_critic_points: list[str] = Field(default_factory=list)
+    unresolved_risks: list[str] = Field(default_factory=list)
+    revision_notes: list[str] = Field(default_factory=list)
+
+
+class CriticReview(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    summary: str = Field(min_length=1)
+    accepted_points: list[str] = Field(default_factory=list)
+    challenged_points: list[str] = Field(default_factory=list)
+    missing_evidence: list[str] = Field(default_factory=list)
+    evidence_refs: list[str] = Field(default_factory=list)
+    has_blocking_challenges: bool = False
+    macro_required_updates: list[str] = Field(default_factory=list)
+    geopolitical_required_updates: list[str] = Field(default_factory=list)
+    blocking_challenges: list[str] = Field(default_factory=list)
+    non_blocking_notes: list[str] = Field(default_factory=list)
+
+
+class FinalReport(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    session_id: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    executive_summary: str = Field(min_length=1)
+    current_situation: str = Field(default="Current situation is unavailable.", min_length=1)
+    macro_section: str = Field(min_length=1)
+    rates_section: str = Field(default="Rates section is unavailable.", min_length=1)
+    market_moves_section: str = Field(
+        default="Market moves section is unavailable.",
+        min_length=1,
+    )
+    geopolitical_section: str = Field(min_length=1)
+    evidence_section: str = Field(default="Evidence section is unavailable.", min_length=1)
+    scenario_section: str = Field(default="Scenario section is unavailable.", min_length=1)
+    event_watch_section: str = Field(default="Event watch section is unavailable.", min_length=1)
+    critic_section: str = Field(min_length=1)
+    market_implications: list[str] = Field(default_factory=list)
+    top_risks: list[str] = Field(default_factory=list)
+    watch_items: list[str] = Field(default_factory=list)
+    scenarios: list[str] = Field(default_factory=list)
+    upcoming_events: list[str] = Field(default_factory=list)
+    evidence_refs: list[str] = Field(default_factory=list)
+    generation_mode: str = Field(default="llm_debate", min_length=1)
+    provider: str | None = None
+    model: str | None = None
+
+
 class HouseView(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
