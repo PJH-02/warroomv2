@@ -108,6 +108,13 @@ MVP_ROLE_IDS = {
     "portfolio_manager",
 }
 
+LEGACY_COMPAT_ROLE_IDS = {
+    "critic",
+    "geopolitical_analyst",
+    "macro_analyst",
+    "report_writer",
+}
+
 
 def load_yaml(path: Path) -> Any:
     with path.open("r", encoding="utf-8") as handle:
@@ -192,11 +199,13 @@ def test_tag_registry_covers_categories_roles_and_debate_phases() -> None:
 
 def test_role_prompt_files_match_the_current_mvp_roster_only() -> None:
     agent_files = sorted(AGENTS_ROOT.glob("*.md"))
+    current_agent_files = [path for path in agent_files if path.stem in MVP_ROLE_IDS]
 
-    assert len(agent_files) == len(MVP_ROLES)
+    assert len(current_agent_files) == len(MVP_ROLES)
+    assert {path.stem for path in agent_files} - MVP_ROLE_IDS == LEGACY_COMPAT_ROLE_IDS
 
     matched_roles: dict[str, Path] = {}
-    for path in agent_files:
+    for path in current_agent_files:
         heading = first_heading(path)
         matches = [role for role in MVP_ROLES if role.lower() in heading.lower()]
 

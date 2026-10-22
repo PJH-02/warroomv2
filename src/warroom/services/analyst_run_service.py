@@ -263,38 +263,46 @@ def _build_debate_trace(
     for index in range(max_views):
         if index < len(debate_result.macro_views):
             view = debate_result.macro_views[index]
-            rows.append((
-                RoleId.MACRO_ANALYST,
-                RuntimePhase.MACRO_PRE_READ if index == 0 else RuntimePhase.REBUTTALS,
-                view.thesis,
-                view.evidence_refs,
-                f"Macro analyst view round {view.round_index}.",
-            ))
+            rows.append(
+                (
+                    RoleId.MACRO_ANALYST,
+                    RuntimePhase.MACRO_PRE_READ if index == 0 else RuntimePhase.REBUTTALS,
+                    view.thesis,
+                    view.evidence_refs,
+                    f"Macro analyst view round {view.round_index}.",
+                )
+            )
         if index < len(debate_result.geopolitical_views):
             view = debate_result.geopolitical_views[index]
-            rows.append((
-                RoleId.GEOPOLITICAL_ANALYST,
-                RuntimePhase.OPENING_CLAIMS if index == 0 else RuntimePhase.REBUTTALS,
-                view.thesis,
-                view.evidence_refs,
-                f"Geopolitical analyst view round {view.round_index}.",
-            ))
+            rows.append(
+                (
+                    RoleId.GEOPOLITICAL_ANALYST,
+                    RuntimePhase.OPENING_CLAIMS if index == 0 else RuntimePhase.REBUTTALS,
+                    view.thesis,
+                    view.evidence_refs,
+                    f"Geopolitical analyst view round {view.round_index}.",
+                )
+            )
         if index < len(debate_result.critic_reviews):
             review = debate_result.critic_reviews[index]
-            rows.append((
-                RoleId.CRITIC,
-                RuntimePhase.ARBITRATION,
-                review.summary,
-                review.evidence_refs,
-                f"Critic review round {index}.",
-            ))
-    rows.append((
-        RoleId.REPORT_WRITER,
-        RuntimePhase.PM_SYNTHESIS,
-        debate_result.final_report.executive_summary,
-        debate_result.final_report.evidence_refs,
-        "Generated final report from final analyst views and critic review.",
-    ))
+            rows.append(
+                (
+                    RoleId.CRITIC,
+                    RuntimePhase.ARBITRATION,
+                    review.summary,
+                    review.evidence_refs,
+                    f"Critic review round {index}.",
+                )
+            )
+    rows.append(
+        (
+            RoleId.REPORT_WRITER,
+            RuntimePhase.PM_SYNTHESIS,
+            debate_result.final_report.executive_summary,
+            debate_result.final_report.evidence_refs,
+            "Generated final report from final analyst views and critic review.",
+        )
+    )
     return DebateTrace(
         session_id=session_id,
         messages=[
@@ -410,9 +418,7 @@ def _fallback_final_report(
         title="Degraded Analyst Market Issue Report",
         executive_summary=(
             "LLM analyst debate did not fully complete, so this report is a degraded "
-            "evidence-based synthesis. Failed stages: "
-            + failed
-            + "."
+            "evidence-based synthesis. Failed stages: " + failed + "."
         ),
         macro_section=macro_brief.summary,
         geopolitical_section=geopolitical_brief.summary,
@@ -474,7 +480,9 @@ def _house_report_from_final(final_report: FinalReport) -> HouseReport:
         "source_claim_ids": [],
         "llm_active_stages": ["iterative_debate", "report_writer"],
         "llm_degraded_stages": [],
-        "llm_provider_by_stage": ({"report_writer": final_report.provider} if final_report.provider else {}),
+        "llm_provider_by_stage": (
+            {"report_writer": final_report.provider} if final_report.provider else {}
+        ),
         "llm_model_by_stage": ({"report_writer": final_report.model} if final_report.model else {}),
         "llm_stage_failures": {},
     }

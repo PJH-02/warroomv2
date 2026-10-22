@@ -48,6 +48,7 @@ class SnapshotPreparationService:
         price_fetcher: PriceFetcher | None = None,
         primary_translator: Translator | None = None,
         fallback_translator: Translator | None = None,
+        include_news: bool = False,
     ) -> None:
         self.clock = clock or (lambda: datetime.now(UTC))
         self.fetch_json = fetch_json or _default_fetch_json
@@ -57,6 +58,7 @@ class SnapshotPreparationService:
         self.price_fetcher = price_fetcher or _default_price_fetcher
         self.primary_translator = primary_translator
         self.fallback_translator = fallback_translator
+        self.include_news = include_news
 
     def prepare_snapshot(
         self,
@@ -423,7 +425,15 @@ class SnapshotPreparationService:
                     retryable=True,
                 )
 
-        # --- News: GDELT first, then Naver fallback, then RSS below ---
+        if not self.include_news:
+            if not evidence_items:
+                raise ValueError("Live collection produced no evidence. " + "; ".join(errors[:5]))
+            return (
+                [_apply_live_annotations(item) for item in evidence_items],
+                list(source_health.values()),
+            )
+
+        # --- Optional future news path: GDELT, Naver, RSS, and Telegram ---
         gdelt_queries = [
             "Federal Reserve inflation rates",
             "Bank of Korea won exports semiconductors",

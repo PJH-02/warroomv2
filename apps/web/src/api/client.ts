@@ -31,6 +31,7 @@ import type {
   SnapshotSummary,
   Verdict,
 } from '../contracts/index.js'
+import { parseResearchCharts, parseResearchFeed, parseResearchReport, parseResearchSources, parseResearchStatus } from './researchValidation.js'
 
 export interface WarRoomApiClientOptions {
   baseUrl?: string
@@ -74,6 +75,21 @@ export function createWarRoomApiClient(options: WarRoomApiClientOptions = {}) {
   const baseUrl = normalizeBaseUrl(options.baseUrl ?? '')
 
   return {
+    listResearchReports(signal?: AbortSignal) {
+      return requestJson('/api/reports', { baseUrl, fetcher, init: { signal }, validate: parseResearchFeed })
+    },
+    fetchResearchReport(reportId: string, signal?: AbortSignal) {
+      return requestJson(`/api/reports/${encodePath(reportId)}`, { baseUrl, fetcher, init: { signal }, validate: parseResearchReport })
+    },
+    fetchResearchCharts(reportId: string, signal?: AbortSignal) {
+      return requestJson(`/api/reports/${encodePath(reportId)}/charts`, { baseUrl, fetcher, init: { signal }, validate: parseResearchCharts })
+    },
+    fetchResearchSources(reportId: string, signal?: AbortSignal) {
+      return requestJson(`/api/reports/${encodePath(reportId)}/sources`, { baseUrl, fetcher, init: { signal }, validate: parseResearchSources })
+    },
+    fetchResearchStatus(signal?: AbortSignal) {
+      return requestJson('/api/research/status', { baseUrl, fetcher, init: { signal }, validate: parseResearchStatus })
+    },
     createSession(request: CreateSessionRequest = {}): Promise<Session> {
       return requestJson('/api/sessions', {
         baseUrl,

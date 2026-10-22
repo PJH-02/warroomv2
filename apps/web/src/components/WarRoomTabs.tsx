@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 
-export type WarRoomTabId = 'map' | 'brief' | 'process'
+export type WarRoomTabId = 'research' | 'map' | 'brief' | 'process'
 
 const TABS: Array<{ id: WarRoomTabId; label: string }> = [
+  { id: 'research', label: '연구 리포트' },
   { id: 'map', label: '지도 / 최신 스냅샷' },
   { id: 'brief', label: '하우스 브리프' },
   { id: 'process', label: 'AI 분석 과정' },

@@ -1,0 +1,221 @@
+version: "1.0"
+analysis:
+  enabled_recipe: standard_macro_v1
+  recipes:
+    standard_macro_v1:
+      formula_version: s3-v2
+      transforms:
+        - level
+        - difference
+        - growth_1m
+        - growth_12m
+        - annualized_3m
+        - rolling_trend
+        - rolling_volatility
+        - percentile
+        - log_yoy_change_contribution
+        - yield_spread_long_minus_short
+        - daily_valid_observation_change
+        - rolling_mean_5_observations
+      missing_policy: unavailable
+      forward_fill: false
+      minimum_percentile_sample: 5
+      publication_mode: deterministic_code_only
+  s4:
+    financials:
+      formula_version: s4-financial-v1
+      require_exact_canonical_id: true
+      require_same_scope_for_duration_difference: true
+      require_explicit_owner_scope_for_net_income_and_equity: true
+      balance_tolerance_display_units: 1
+      missing_policy: unavailable
+    relations:
+      formula_version: s4-relation-v1
+      default_min_samples: 60
+      default_rolling_window: 36
+      default_train_samples: 120
+      default_test_samples: 24
+      default_bootstrap_samples: 400
+      level_relation_requires_stationarity_review: true
+      predictive_alignment: available_at
+    panels:
+      formula_version: s4-panel-v1
+      default_minimum_universe: 100
+      default_minimum_sector_size: 20
+      formation: month_end
+      execution: next_trading_day
+      turnover_cost_bps: [0, 10, 30]
+    scenarios:
+      formula_version: s4-scenario-v1
+      unsupported: [probability, implied_causality, return_forecast]
+      require_explicit_conditions: true
+    rules:
+      formula_version: s4-rule-v1
+      execute_only: [official, final, validated, effective]
+      actual_rule_packages: disabled_pending_final_source_and_human_validation
+  s5:
+    formula_version: s5-review-v1
+    autonomous_llm_only: true
+    max_active_provider_requests: 1
+    max_provider_attempts_per_run: 4
+    baseline_provider_attempts: 2
+    revision_and_recheck_attempts: 2
+    timeout_policy: unknown_execution_wait_for_provider_confirmation
+    output_policy: strict_schema_and_exact_lineage
+sources:
+  - source_id: BLS
+    adapter: bls
+    enabled: true
+    live_verified: true
+    endpoint: https://api.bls.gov/publicAPI/v1/timeseries/data
+    rights_status: public_official
+    interval_seconds: 86400
+    timeout_seconds: 15
+    max_attempts: 3
+    page_size: 100
+    overlap_days: 7
+    series:
+      - provider_series_id: CUSR0000SA0
+        entity_id: US
+        metric_id: CPI_INDEX_SA
+        unit: index_points
+        seasonal_adjustment: SA
+        frequency: monthly
+      - provider_series_id: CUUR0000SA0
+        entity_id: US
+        metric_id: CPI_INDEX_NSA
+        unit: index_points
+        seasonal_adjustment: NSA
+        frequency: monthly
+  - source_id: FRED
+    adapter: fred
+    enabled: true
+    live_verified: true
+    endpoint: https://api.stlouisfed.org/fred/series/observations
+    rights_status: series_specific_review_required
+    credential_env: FRED_API_KEY
+    interval_seconds: 86400
+    timeout_seconds: 15
+    max_attempts: 3
+    page_size: 1000
+    overlap_days: 14
+    series:
+      - provider_series_id: DGS2
+        entity_id: US_TREASURY_2Y
+        metric_id: YIELD_2Y
+        unit: percent
+        seasonal_adjustment: not_applicable
+        frequency: daily
+        provider_options:
+          start_period: "2025-01-01"
+      - provider_series_id: DGS10
+        entity_id: US_TREASURY_10Y
+        metric_id: YIELD_10Y
+        unit: percent
+        seasonal_adjustment: not_applicable
+        frequency: daily
+        provider_options:
+          start_period: "2025-01-01"
+      - provider_series_id: T10Y2Y
+        entity_id: US_TREASURY_CURVE
+        metric_id: SPREAD_10Y_2Y
+        unit: percent
+        seasonal_adjustment: not_applicable
+        frequency: daily
+        provider_options:
+          start_period: "2025-01-01"
+      - provider_series_id: DTWEXBGS
+        entity_id: USD_BROAD
+        metric_id: BROAD_DOLLAR_INDEX
+        unit: index_points
+        seasonal_adjustment: not_applicable
+        frequency: daily
+        provider_options:
+          start_period: "2025-01-01"
+  - source_id: OpenDART
+    adapter: opendart
+    enabled: false
+    live_verified: true
+    disabled_reason: Filing-list and financial schemas are live-verified; scheduled financial ingestion still requires exact filing-period and canonical-account mappings.
+    endpoint: https://opendart.fss.or.kr/api/list.json
+    rights_status: public_official_terms_review_required
+    credential_env: DART_API_KEY
+    interval_seconds: 900
+    timeout_seconds: 15
+    max_attempts: 3
+    page_size: 100
+    overlap_days: 14
+    series: []
+  - source_id: ECOS
+    adapter: ecos
+    enabled: true
+    live_verified: true
+    endpoint: https://ecos.bok.or.kr/api
+    rights_status: official_terms_review_required
+    credential_env: ECOS_API_KEY
+    interval_seconds: 86400
+    timeout_seconds: 15
+    max_attempts: 2
+    page_size: 1000
+    overlap_days: 14
+    series:
+      - provider_series_id: 722Y001/0101000
+        entity_id: KR
+        metric_id: POLICY_RATE
+        unit: percent
+        seasonal_adjustment: not_applicable
+        frequency: daily
+        provider_options:
+          start_period: "20250101"
+  - source_id: KOSIS
+    adapter: kosis
+    enabled: true
+    live_verified: true
+    endpoint: https://kosis.kr/openapi
+    rights_status: official_terms_review_required
+    credential_env: KOSIS_API_KEY
+    interval_seconds: 86400
+    timeout_seconds: 15
+    max_attempts: 2
+    page_size: 1000
+    overlap_days: 14
+    series:
+      - provider_series_id: DT_1J22001
+        entity_id: KR
+        metric_id: CPI_INDEX_NSA
+        unit: index_points
+        seasonal_adjustment: NSA
+        frequency: monthly
+        provider_options:
+          org_id: "101"
+          item_id: T
+          obj_l1: T10
+          obj_l2: "0"
+          start_period: "202001"
+  - source_id: KRX
+    adapter: disabled
+    enabled: false
+    live_verified: false
+    disabled_reason: KRX API service authorization returns HTTP 401; index constituent history is a separate data product. KRX development is paused.
+    endpoint: https://openapi.krx.co.kr
+    rights_status: authorization_required
+    credential_env: KRX_API_KEY
+    interval_seconds: 900
+    timeout_seconds: 15
+    max_attempts: 2
+    page_size: 1000
+    overlap_days: 14
+    series: []
+  - source_id: OFFICIAL_POLICY
+    adapter: disabled
+    enabled: false
+    live_verified: false
+    disabled_reason: Institution-specific release feeds and terms require S4 verification.
+    endpoint: https://example.invalid/official-policy-disabled
+    rights_status: institution_specific_review_required
+    interval_seconds: 900
+    timeout_seconds: 15
+    max_attempts: 1
+    page_size: 100
+    overlap_days: 14
+    series: []

@@ -6,7 +6,9 @@ import { RelationshipGlobe3D } from './components/RelationshipGlobe3D'
 import { AnalystDebatePanel } from './components/AnalystDebatePanel'
 import { FinalCallBriefPanel } from './components/FinalCallBriefPanel'
 import { WarRoomTabs, type WarRoomTabId } from './components/WarRoomTabs'
+import { ResearchReportPanel } from './components/ResearchReportPanel'
 import './styles/warroom.css'
+import './styles/research.css'
 import { WarRoomApiError, createWarRoomApiClient } from './api/client'
 import type {
   DataMode,
@@ -42,7 +44,7 @@ export default function App() {
   const [snapshotLoadState, setSnapshotLoadState] = useState<SnapshotLoadState>('loading')
   const [snapshotError, setSnapshotError] = useState<string | null>(null)
   const [showMetadata, setShowMetadata] = useState(false)
-  const [activeTab, setActiveTab] = useState<WarRoomTabId>('map')
+  const [activeTab, setActiveTab] = useState<WarRoomTabId>('research')
   const [selectedPairId, setSelectedPairId] = useState<string | null>(null)
   const [mapSideTab, setMapSideTab] = useState<'countries' | 'issues'>('countries')
 
@@ -132,7 +134,7 @@ export default function App() {
 
   return (
     <main className="war-room-shell">
-      <SessionControls
+      {activeTab !== 'research' ? <SessionControls
         session={session}
         status={status}
         error={error}
@@ -140,9 +142,10 @@ export default function App() {
         defaultDebateMode={DEFAULT_DEBATE_MODE}
         primaryRunConfigIssue={primaryRunConfigIssue}
         onStart={startManualSession}
-      />
+      /> : null}
 
       <WarRoomTabs activeTab={activeTab} onChange={setActiveTab}>
+        {activeTab === 'research' ? <ResearchReportPanel client={apiClient} /> : null}
         {activeTab === 'map' ? (
           <section className="tab-stack" aria-label="지도 / 최신 스냅샷">
             {snapshotSummary ? (
@@ -183,7 +186,7 @@ export default function App() {
         ) : null}
       </WarRoomTabs>
 
-      {snapshotSummary ? (
+      {snapshotSummary && activeTab !== 'research' ? (
         <section className="panel metadata-panel">
           <button
             type="button"

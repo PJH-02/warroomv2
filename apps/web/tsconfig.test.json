@@ -17,6 +17,7 @@
     "src/runMode.ts",
     "src/viewModels/globeViewModel.ts",
     "src/viewModels/relationshipViewModel.ts",
-    "src/viewModels/reportViewModel.ts"
+    "src/viewModels/reportViewModel.ts",
+    "src/viewModels/researchViewModel.ts"
   ]
 }

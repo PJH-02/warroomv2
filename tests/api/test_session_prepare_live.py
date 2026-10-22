@@ -79,8 +79,7 @@ def test_prepare_live_route_uses_backend_snapshot_service(
     assert payload["session"]["metadata"]["data_mode"] == "live"
     assert isinstance(payload["session"]["metadata"]["source_health"], list)
     assert any(
-        item["component_id"] == "fred"
-        for item in payload["session"]["metadata"]["source_health"]
+        item["component_id"] == "fred" for item in payload["session"]["metadata"]["source_health"]
     )
     assert set(payload["session"]["metadata"]["collector_sources_used"]) >= {
         "fred",
@@ -88,11 +87,13 @@ def test_prepare_live_route_uses_backend_snapshot_service(
         "kosis",
         "yfinance",
     }
-    assert set(payload["session"]["metadata"]["collector_sources_used"]) & {
-        "gdelt",
-        "naver_news",
-        "rss",
-    }
+    assert set(payload["session"]["metadata"]["collector_sources_used"]).isdisjoint(
+        {
+            "gdelt",
+            "naver_news",
+            "rss",
+        }
+    )
     assert payload["snapshot"]["session_id"] == "session-live"
 
     replay_response = client.get(
@@ -110,6 +111,7 @@ def test_prepare_live_route_fails_clearly_when_required_keys_are_missing(tmp_pat
             database_path=tmp_path / "metadata.sqlite3",
             artifact_root=tmp_path / "artifacts",
             snapshot_preparation_service=SnapshotPreparationService(),
+            llm_client=_empty_llm_client(),
         )
     )
 
@@ -139,6 +141,7 @@ def test_prepare_live_llm_route_fails_clearly_when_llm_key_is_missing(tmp_path: 
             database_path=tmp_path / "metadata.sqlite3",
             artifact_root=tmp_path / "artifacts",
             snapshot_preparation_service=SnapshotPreparationService(),
+            llm_client=_empty_llm_client(),
         )
     )
 
@@ -193,3 +196,15 @@ def test_prepare_llm_route_accepts_nvidia_only_llm_key(tmp_path: Path) -> None:
 
     assert prepare_response.status_code == 200
     assert prepare_response.json()["session"]["metadata"]["debate_mode"] == "llm"
+
+
+def _empty_llm_client() -> GenerativeLanguageClient:
+    return GenerativeLanguageClient(
+        ModelRouter(
+            ModelRouterConfig(
+                api_key=None,
+                nvda_api_key=None,
+                nvda_base_url="https://integrate.api.nvidia.com/v1",
+            )
+        )
+    )

@@ -52,8 +52,8 @@ def test_model_router_config_reads_environment_mapping() -> None:
     assert config.temperature == 0.1
     assert config.response_format_json is True
     assert config.disable_primary_thinking is False
-    assert config.nvda_low_cost_model == "z-ai/glm5"
-    assert config.nvda_synthesis_model == "moonshotai/kimi-k2.5"
+    assert config.nvda_low_cost_model == "z-ai/glm-5.3-flash"
+    assert config.nvda_synthesis_model == "moonshotai/kimi-k2.6"
     assert config.nvda_response_format_json is True
 
 
@@ -181,7 +181,7 @@ def test_nvidia_requests_omit_response_format_by_default() -> None:
         ModelRouter(
             ModelRouterConfig(
                 nvda_api_key="nvda-key",
-                nvda_low_cost_model="z-ai/glm5",
+                nvda_low_cost_model="z-ai/glm-5.3-flash",
             )
         ),
         transport=transport,
@@ -190,11 +190,11 @@ def test_nvidia_requests_omit_response_format_by_default() -> None:
     response = client.generate_text("Return JSON", tier=ModelTier.LOW_COST)
 
     assert response.provider == "nvidia"
-    assert response.model == "z-ai/glm5"
+    assert response.model == "z-ai/glm-5.3-flash"
     assert seen["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
     payload = seen["payload"]
     assert isinstance(payload, dict)
-    assert payload["model"] == "z-ai/glm5"
+    assert payload["model"] == "z-ai/glm-5.3-flash"
     assert "response_format" not in payload
 
 

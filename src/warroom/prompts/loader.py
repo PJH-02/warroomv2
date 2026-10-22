@@ -10,6 +10,8 @@ from warroom.config.spec_paths import resolve_spec_root
 from warroom.models.enums import RoleId, RuntimePhase
 
 SPEC_AGENTS_ROOT = resolve_spec_root() / "agents"
+RESEARCH_REVIEW_PROMPTS_ROOT = resolve_spec_root() / "research"
+_RESEARCH_REVIEW_PROMPT_NAMES = frozenset({"analyst", "critic", "revision", "common"})
 
 CONSTITUTION_PROMPT = """You are participating in the AI Analyst War Room MVP.
 Use only frozen snapshots, role-targeted packets, typed debate artifacts, and evidence refs.
@@ -103,6 +105,21 @@ def compose_prompt(
             task_layer,
         ),
     )
+
+
+def load_research_review_prompt(
+    name: str,
+    *,
+    prompts_root: Path = RESEARCH_REVIEW_PROMPTS_ROOT,
+) -> str:
+    """Load one versioned S5 research-review prompt without dynamic path input."""
+
+    if name not in _RESEARCH_REVIEW_PROMPT_NAMES:
+        raise ValueError(f"Unsupported research review prompt: {name}")
+    text = (prompts_root / f"{name}.md").read_text(encoding="utf-8").strip()
+    if not text:
+        raise ValueError(f"Research review prompt is empty: {name}")
+    return text
 
 
 def _split_front_matter(raw: str) -> tuple[dict[str, str], str]:

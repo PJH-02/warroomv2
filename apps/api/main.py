@@ -9,16 +9,18 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from warroom.llm.client import GenerativeLanguageClient
+from warroom.research.store import ResearchStore
 from warroom.services.analyst_run_service import AnalystRunService
 from warroom.services.session_preparation import SnapshotPreparationService
 from warroom.services.session_runner import SessionRunner
 from warroom.storage import FileSystemArtifactStore, SQLiteStore
 
-from .routes import analyst_runs, artifacts, events, sessions, snapshots
+from .routes import analyst_runs, artifacts, events, research_reports, sessions, snapshots
 from .routes.dependencies import (
     get_analyst_run_service,
     get_event_log,
     get_llm_client,
+    get_research_store,
     get_session_runner,
     get_snapshot_preparation_service,
 )
@@ -35,6 +37,8 @@ def create_app(
     snapshot_preparation_service: SnapshotPreparationService | None = None,
     llm_client: GenerativeLanguageClient | None = None,
     analyst_run_service: AnalystRunService | None = None,
+    research_database_path: str | Path | None = None,
+    autonomous_research: bool = False,
 ) -> FastAPI:
     """Create an API app with concrete local storage-backed services."""
 
@@ -61,6 +65,9 @@ def create_app(
     app.state.snapshot_preparation_service = resolved_snapshot_preparation_service
     app.state.llm_client = resolved_llm_client
     app.state.analyst_run_service = resolved_analyst_run_service
+    resolved_research_store = ResearchStore(research_database_path or database_path)
+    app.state.research_store = resolved_research_store
+    app.state.autonomous_research = autonomous_research
 
     app.dependency_overrides[get_session_runner] = lambda: resolved_runner
     app.dependency_overrides[get_event_log] = lambda: resolved_event_log
@@ -70,12 +77,14 @@ def create_app(
     )
     app.dependency_overrides[get_llm_client] = lambda: resolved_llm_client
     app.dependency_overrides[get_analyst_run_service] = lambda: resolved_analyst_run_service
+    app.dependency_overrides[get_research_store] = lambda: resolved_research_store
 
     app.include_router(analyst_runs.router)
     app.include_router(sessions.router)
     app.include_router(artifacts.router)
     app.include_router(events.router)
     app.include_router(snapshots.router)
+    app.include_router(research_reports.router)
 
     @app.get("/health")
     def health() -> dict[str, str]:

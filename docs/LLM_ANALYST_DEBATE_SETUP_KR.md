@@ -46,8 +46,8 @@ WARROOM_SYNTHESIS_MODEL=glm-4.7-flash
 ```bash
 NVDA_LLM_API_KEY=your-nvidia-api-key
 NVDA_LLM_BASE_URL=https://integrate.api.nvidia.com/v1
-NVDA_LOW_COST_MODEL=z-ai/glm5
-NVDA_SYNTHESIS_MODEL=moonshotai/kimi-k2.5
+NVDA_LOW_COST_MODEL=z-ai/glm-5.3-flash
+NVDA_SYNTHESIS_MODEL=moonshotai/kimi-k2.6
 # 선택한 NVIDIA NIM이 OpenAI response_format json_object를 지원할 때만 1로 설정
 NVDA_RESPONSE_FORMAT_JSON=0
 ```

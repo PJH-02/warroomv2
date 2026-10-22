@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict
 
 from warroom.models.enums import DataMode, DebateMode
@@ -39,10 +39,19 @@ class AnalystRunResponse(BaseModel):
 @router.post("")
 def run_analyst_debate(
     request: AnalystRunRequest,
+    http_request: Request,
     service: Annotated[AnalystRunService, Depends(get_analyst_run_service)],
 ) -> AnalystRunResponse:
     """Run a backend-owned live LLM analyst debate."""
 
+    if bool(getattr(http_request.app.state, "autonomous_research", False)):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error_code": "autonomous_research_read_only",
+                "message": "Autonomous research mode accepts reports only from the worker.",
+            },
+        )
     if request.data_mode is not DataMode.LIVE or request.debate_mode is not DebateMode.LLM:
         raise HTTPException(
             status_code=400,

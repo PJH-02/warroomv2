@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
+from warroom.config.environment import load_project_env
 from warroom.models.enums import RuntimePhase
 
 
@@ -34,13 +34,13 @@ class ModelRouterConfig:
     disable_primary_thinking: bool = True
     nvda_api_key: str | None = None
     nvda_base_url: str = "https://integrate.api.nvidia.com/v1"
-    nvda_low_cost_model: str = "z-ai/glm5"
-    nvda_synthesis_model: str = "moonshotai/kimi-k2.5"
+    nvda_low_cost_model: str = "z-ai/glm-5.3-flash"
+    nvda_synthesis_model: str = "moonshotai/kimi-k2.6"
     nvda_response_format_json: bool = False
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "ModelRouterConfig":
-        source = os.environ if environ is None else environ
+        source = load_project_env() if environ is None else environ
         timeout = source.get("WARROOM_LLM_TIMEOUT_SECONDS")
         connect_timeout = source.get("WARROOM_LLM_CONNECT_TIMEOUT_SECONDS")
         low_cost_max_tokens = source.get("WARROOM_LOW_COST_MAX_TOKENS")

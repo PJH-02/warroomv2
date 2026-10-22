@@ -37,7 +37,12 @@ class StructuredOutputResult(Generic[TModel]):
     attempts: tuple[StructuredOutputAttempt, ...]
 
 
-def validate_structured_output(raw_text: str, schema: type[TModel]) -> TModel:
+def validate_structured_output(
+    raw_text: str,
+    schema: type[TModel],
+    *,
+    reject_unknown_fields: bool = False,
+) -> TModel:
     """Parse JSON text and validate it against a Pydantic schema."""
 
     normalized = _json_text(raw_text)
@@ -45,7 +50,7 @@ def validate_structured_output(raw_text: str, schema: type[TModel]) -> TModel:
         payload = json.loads(normalized)
     except json.JSONDecodeError as exc:
         raise StructuredOutputError(f"Invalid JSON: {exc.msg}") from exc
-    if isinstance(payload, dict):
+    if isinstance(payload, dict) and not reject_unknown_fields:
         payload = {key: value for key, value in payload.items() if key in schema.model_fields}
     try:
         return schema.model_validate(payload)

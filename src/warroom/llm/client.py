@@ -43,10 +43,14 @@ class LLMClientError(RuntimeError):
         *,
         reason_code: str = "unknown",
         retryable: bool = False,
+        retry_after_seconds: float | None = None,
+        status_code: int | None = None,
     ) -> None:
         super().__init__(message)
         self.reason_code = reason_code
         self.retryable = retryable
+        self.retry_after_seconds = retry_after_seconds
+        self.status_code = status_code
 
 
 class GenerativeLanguageClient:
@@ -110,6 +114,51 @@ class GenerativeLanguageClient:
         if provider_errors:
             raise _combined_provider_error(provider_errors) from provider_errors[-1][1]
         raise LLMClientError("No LLM provider was available", reason_code="missing_api_key")
+
+    def configured_providers(self, tier: ModelTier) -> tuple[LLMProvider, ...]:
+        """Return configured aliases without exposing credentials to a scheduler."""
+
+        return tuple(provider for provider, *_ in self._provider_attempts(tier))
+
+    def generate_text_for_provider(
+        self,
+        prompt: str,
+        *,
+        provider: LLMProvider,
+        tier: ModelTier = ModelTier.LOW_COST,
+        system_instruction: str | None = None,
+        response_mime_type: str = "application/json",
+        max_tokens: int | None = None,
+    ) -> LLMResponse:
+        """Make exactly one provider request for the autonomous research scheduler.
+
+        Legacy ``generate_text`` retains its existing fallback behavior for the
+        session product.  New autonomous research code must use this method so
+        every physical attempt is visible to its single-lane budget.
+        """
+
+        attempt = next(
+            (item for item in self._provider_attempts(tier) if item[0] is provider), None
+        )
+        if attempt is None:
+            raise LLMClientError(
+                f"Provider alias is not configured: {provider.value}",
+                reason_code="missing_api_key",
+            )
+        selected_provider, model, api_key, base_url = attempt
+        response = self._generate_with_provider(
+            prompt,
+            tier=tier,
+            system_instruction=system_instruction,
+            response_mime_type=response_mime_type,
+            provider=selected_provider,
+            model=model,
+            api_key=api_key,
+            base_url=base_url,
+            max_tokens=max_tokens,
+        )
+        self.last_response = response
+        return response
 
     def _provider_attempts(self, tier: ModelTier) -> list[tuple[LLMProvider, str, str, str]]:
         attempts: list[tuple[LLMProvider, str, str, str]] = []
@@ -190,10 +239,13 @@ class GenerativeLanguageClient:
             else:
                 reason_code = "http_error"
                 retryable = False
+            retry_after = _retry_after_seconds(exc) if exc.code == 429 else None
             raise LLMClientError(
                 f"LLM provider {provider.value} failed with HTTP {exc.code}: {detail}",
                 reason_code=reason_code,
                 retryable=retryable,
+                retry_after_seconds=retry_after,
+                status_code=exc.code,
             ) from exc
         except OSError as exc:
             timed_out = isinstance(exc, TimeoutError) or "timed out" in str(exc).lower()
@@ -311,6 +363,16 @@ def _safe_error_detail(exc: HTTPError) -> str:
         return "<unavailable>"
     # Avoid propagating verbose provider payloads that may echo request metadata.
     return detail[:500].replace("Authorization", "[redacted]")
+
+
+def _retry_after_seconds(exc: HTTPError) -> float | None:
+    """Read a numeric Retry-After value when a provider supplied one."""
+
+    value = exc.headers.get("Retry-After") if exc.headers is not None else None
+    try:
+        return max(0.0, float(value)) if value is not None else None
+    except ValueError:
+        return None
 
 
 def _provider_supports_json_response_format(
